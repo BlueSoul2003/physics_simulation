@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>First Principles Physics | 互動式物理模擬器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; /* Tailwind slate-900 */
+            color: #f8fafc; /* Tailwind slate-50 */
+        }
+        .glass-card {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .glass-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 10px 10px -5px rgba(0, 0, 0, 0.2);
+            border-color: rgba(59, 130, 246, 0.5); /* Hover border blue */
+        }
+        .gradient-text {
+            background: linear-gradient(to right, #60a5fa, #34d399);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-blue-500 selection:text-white">
+
+    <!-- 導航欄 -->
+    <nav class="fixed w-full z-50 glass-card border-b-0 border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center gap-2 cursor-pointer">
+                    <!-- 簡單的 Logo SVG -->
+                    <svg class="w-8 h-8 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>
+                    <span class="font-bold text-xl tracking-tight">FP<span class="text-blue-500">Physics</span></span>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-8">
+                        <a href="#simulations" class="hover:text-blue-400 px-3 py-2 rounded-md text-sm font-medium transition-colors">模擬器庫</a>
+                        <a href="#hardware" class="hover:text-blue-400 px-3 py-2 rounded-md text-sm font-medium transition-colors">實體教具 <span class="text-xs bg-blue-900 text-blue-300 px-2 py-0.5 rounded-full ml-1">Beta</span></a>
+                        <a href="#about" class="hover:text-blue-400 px-3 py-2 rounded-md text-sm font-medium transition-colors">關於作者</a>
+                    </div>
+                </div>
+                <div>
+                    <!-- 預留給未來的 YouTube 頻道連結 -->
+                    <a href="#" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sm px-4 py-2 rounded-full font-medium transition-colors flex items-center gap-2">
+                        <svg class="w-4 h-4 text-red-500" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                        訂閱頻道
+                    </a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero 區塊 -->
+    <main class="pt-32 pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto text-center">
+        <div class="inline-block mb-4 px-3 py-1 rounded-full border border-slate-700 bg-slate-800/50 text-sm text-slate-300">
+            基於第一性原理 (First Principles) 打造的物理引擎
+        </div>
+        <h1 class="text-5xl md:text-7xl font-bold tracking-tight mb-6">
+            跨越器材限制，<br>
+            <span class="gradient-text">看見真實的物理規律。</span>
+        </h1>
+        <p class="mt-4 max-w-2xl text-lg md:text-xl text-slate-400 mx-auto mb-10">
+            專為高中生與大學生設計的高精度互動模擬器。從經典力學到量子世界，用瀏覽器取代昂貴的實驗設備，讓抽象公式化為直觀視覺。
+        </p>
+        <div class="flex justify-center gap-4">
+            <a href="#simulations" class="bg-blue-600 hover:bg-blue-500 text-white font-semibold py-3 px-8 rounded-lg shadow-lg shadow-blue-500/30 transition-all">
+                開始探索
+            </a>
+            <a href="#about" class="bg-transparent border border-slate-600 hover:bg-slate-800 text-slate-300 font-semibold py-3 px-8 rounded-lg transition-all">
+                了解更多
+            </a>
+        </div>
+    </main>
+
+    <!-- 模擬器列表區塊 -->
+    <section id="simulations" class="py-16 bg-slate-900/50 border-t border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="mb-12">
+                <h2 class="text-3xl font-bold mb-4">精選實驗室 <span class="text-blue-500">.</span></h2>
+                <p class="text-slate-400">點擊卡片，直接在瀏覽器中運行高精度物理模擬。</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                
+                <!-- 卡片 1：高精度單擺 (我們已經完成的) -->
+                <!-- 注意：這裡的 href 指向 pendulum.html，你需要確保該檔案在同一個資料夾 -->
+                <a href="pendulum.html" class="glass-card rounded-2xl overflow-hidden block group">
+                    <div class="h-48 bg-slate-800 relative overflow-hidden flex items-center justify-center">
+                        <!-- 模擬圖示背景 -->
+                        <div class="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_center,_var(--tw-gradient-stops))] from-blue-500 to-transparent"></div>
+                        <svg class="w-16 h-16 text-slate-400 group-hover:text-blue-400 transition-colors z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 3v14m0 0a3 3 0 100 6 3 3 0 000-6zM8 3h8"></path></svg>
+                        <div class="absolute bottom-2 right-2 bg-emerald-500/20 text-emerald-400 text-xs px-2 py-1 rounded border border-emerald-500/30">RK4 Engine</div>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2 group-hover:text-blue-400 transition-colors">高精度非線性單擺</h3>
+                        <p class="text-slate-400 text-sm mb-4">捨棄傳統歐拉法，採用四階龍格-庫塔法 (RK4) 確保大角度下的能量絕對守恆。包含動能與勢能的實時數據圖表。</p>
+                        <div class="flex flex-wrap gap-2">
+                            <span class="text-xs font-medium bg-slate-800 text-slate-300 px-2 py-1 rounded">經典力學</span>
+                            <span class="text-xs font-medium bg-slate-800 text-slate-300 px-2 py-1 rounded">能量守恆</span>
+                        </div>
+                    </div>
+                </a>
+
+                <!-- 卡片 2：RLC 電路 (為你 UTM 電子學背景預留) -->
+                <div class="glass-card rounded-2xl overflow-hidden block relative opacity-75">
+                    <div class="absolute top-4 right-4 z-20 bg-slate-700 text-xs px-2 py-1 rounded font-medium">開發中</div>
+                    <div class="h-48 bg-slate-800 relative overflow-hidden flex items-center justify-center">
+                        <svg class="w-16 h-16 text-slate-500 z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2 text-slate-300">RLC 交流電路響應</h3>
+                        <p class="text-slate-500 text-sm mb-4">實時模擬電阻、電感、電容在不同頻率交流電下的相位差與共振現象。為準備物理實驗報告提供完美數據可視化。</p>
+                        <div class="flex gap-2">
+                            <span class="text-xs font-medium bg-slate-800 text-slate-400 px-2 py-1 rounded">電子學</span>
+                            <span class="text-xs font-medium bg-slate-800/50 text-amber-500/50 px-2 py-1 rounded border border-amber-500/20 flex items-center gap-1"><svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"></path></svg> Pro 數據導出</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 卡片 3：量子勢阱 (為你量子物理背景預留) -->
+                <div class="glass-card rounded-2xl overflow-hidden block relative opacity-75">
+                    <div class="absolute top-4 right-4 z-20 bg-slate-700 text-xs px-2 py-1 rounded font-medium">規劃中</div>
+                    <div class="h-48 bg-slate-800 relative overflow-hidden flex items-center justify-center">
+                        <svg class="w-16 h-16 text-slate-500 z-10" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                    </div>
+                    <div class="p-6">
+                        <h3 class="text-xl font-bold mb-2 text-slate-300">有限深方形勢阱 (Schrödinger)</h3>
+                        <p class="text-slate-500 text-sm mb-4">數值求解一維薛丁格方程式，視覺化展示量子穿隧效應 (Quantum Tunneling) 與波函數分佈，將抽象的微觀世界具象化。</p>
+                        <div class="flex gap-2">
+                            <span class="text-xs font-medium bg-slate-800 text-slate-400 px-2 py-1 rounded">量子物理</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- 硬體結合預告區塊 (盈利種子) -->
+    <section id="hardware" class="py-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="glass-card rounded-3xl p-8 md:p-12 border border-blue-900/50 relative overflow-hidden">
+                <div class="absolute top-0 right-0 -mt-4 -mr-4 w-32 h-32 bg-blue-500 rounded-full blur-3xl opacity-20"></div>
+                <div class="md:w-2/3 relative z-10">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-400 text-sm font-medium mb-4 border border-blue-500/20">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                        硬體整合計劃 (Hardware-in-the-Loop)
+                    </div>
+                    <h2 class="text-3xl font-bold mb-4">虛實結合的終極實驗體驗</h2>
+                    <p class="text-slate-300 mb-6 line-clamp-3 md:line-clamp-none">
+                        正在開發專屬的 3D 列印開源物理實驗套件。未來，你可以利用 Web Serial API 將實體教具直接連接至瀏覽器，讓實體感測器的數據實時驅動網頁中的物理引擎。這將徹底改變物理實驗的學習方式。
+                    </p>
+                    <button class="bg-slate-800 hover:bg-slate-700 text-white px-5 py-2.5 rounded-lg border border-slate-600 transition-colors text-sm font-medium">
+                        訂閱硬體開發進度
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 關於作者與 Footer -->
+    <footer id="about" class="bg-slate-950 py-12 border-t border-slate-800 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                <div>
+                    <h3 class="text-xl font-bold mb-4 text-white">關於計畫</h3>
+                    <p class="text-slate-400 text-sm leading-relaxed max-w-md">
+                        這是一個由 UTM 物理系學生（主攻電子與量子物理）發起的教育科技專案。旨在利用現代 Web 技術與第一性原理，打造免安裝、跨平台、高保真的物理實驗環境。為每一位對宇宙規律感到好奇的學生，提供觸手可及的探索工具。
+                    </p>
+                </div>
+                <div class="flex md:justify-end gap-4">
+                    <!-- GitHub 連結 -->
+                    <a href="#" class="text-slate-400 hover:text-white transition-colors">
+                        <span class="sr-only">GitHub</span>
+                        <svg class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clip-rule="evenodd"/></svg>
+                    </a>
+                    <!-- YouTube 預留 -->
+                    <a href="#" class="text-slate-400 hover:text-red-500 transition-colors">
+                        <span class="sr-only">YouTube</span>
+                        <svg class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                    </a>
+                    <!-- Buy me a coffee (盈利種子) -->
+                    <a href="#" class="text-slate-400 hover:text-amber-400 transition-colors flex items-center gap-1 text-sm font-medium">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2v10z"></path></svg>
+                        支持專案
+                    </a>
+                </div>
+            </div>
+            <div class="mt-8 pt-8 border-t border-slate-800 text-center text-xs text-slate-500">
+                &copy; 2026 First Principles Physics. Built by a physics student for the world.
+            </div>
+        </div>
+    </footer>
+
+</body>
+</html>
