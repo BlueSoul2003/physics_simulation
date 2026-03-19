@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高精度单摆物理仿真 | Realistic Pendulum</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 引入 KaTeX 以渲染高品質 LaTeX 方程式 -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #0f172a; color: #f8fafc; font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+        #canvas-container { position: relative; width: 100%; height: 100vh; display: flex; }
+        canvas { display: block; touch-action: none; }
+        .control-panel { 
+            position: absolute; top: 20px; right: 20px; width: 320px; 
+            background: rgba(30, 41, 59, 0.85); backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; padding: 20px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            max-height: calc(100vh - 40px); overflow-y: auto;
+        }
+        .control-group { margin-bottom: 15px; }
+        .control-group label { display: flex; justify-content: space-between; font-size: 0.875rem; margin-bottom: 5px; color: #cbd5e1; }
+        input[type=range] { width: 100%; accent-color: #3b82f6; }
+        .btn { 
+            background: #3b82f6; color: white; padding: 8px 16px; border-radius: 6px; 
+            font-weight: 500; cursor: pointer; transition: all 0.2s; border: none; width: 100%;
+            margin-bottom: 10px;
+        }
+        .btn:hover { background: #2563eb; }
+        .btn-outline { background: transparent; border: 1px solid #475569; }
+        .btn-outline:hover { background: rgba(71, 85, 105, 0.5); }
+        
+        /* 控制面板動畫 */
+        .control-panel { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease; z-index: 40; }
+        .panel-hidden { transform: translateX(120%); opacity: 0; pointer-events: none; }
+        
+        /* 實驗手冊面板樣式 */
+        .lab-panel { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease; z-index: 45; }
+        .lab-hidden { transform: translateX(-120%); opacity: 0; pointer-events: none; }
+        .lab-step { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; cursor: pointer; }
+        .lab-step input[type="checkbox"] { margin-top: 4px; accent-color: #4f46e5; width: 16px; height: 16px; cursor: pointer; }
+        .lab-step span { font-size: 0.875rem; color: #cbd5e1; line-height: 1.4; transition: color 0.2s; }
+        .lab-step input[type="checkbox"]:checked + span { color: #64748b; text-decoration: line-through; }
+        
+        /* 方程式收集卡片動畫 */
+        .formula-card { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        .formula-card:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(99, 102, 241, 0.2); border-color: #818cf8; }
+        .formula-collected { animation: collectPop 0.5s ease forwards; pointer-events: none; }
+        @keyframes collectPop {
+            0% { transform: scale(1); }
+            50% { transform: scale(0.95); opacity: 0.8; }
+            100% { transform: scale(0); opacity: 0; height: 0; margin: 0; padding: 0; border: none; }
+        }
+
+        /* 圖鑑面板樣式 */
+        .inventory-panel { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease; z-index: 50; }
+        .inventory-hidden { transform: translateY(120%); opacity: 0; pointer-events: none; }
+
+        /* 經驗值與升級系統特效 */
+        .exp-popup { position: absolute; animation: floatUp 1.2s ease-out forwards; pointer-events: none; color: #fbbf24; font-weight: 900; z-index: 100; text-shadow: 0 2px 10px rgba(245, 158, 11, 0.5); }
+        @keyframes floatUp { 0% { opacity: 1; transform: translateY(0) scale(1); } 100% { opacity: 0; transform: translateY(-60px) scale(1.5); } }
+        
+        .level-up-toast { position: fixed; top: 80px; left: 50%; transform: translateX(-50%); background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #0f172a; padding: 10px 24px; border-radius: 50px; font-weight: bold; box-shadow: 0 10px 25px -5px rgba(245, 158, 11, 0.5); z-index: 100; animation: slideDownOut 3s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+        @keyframes slideDownOut { 0% { transform: translate(-50%, -50px); opacity: 0; } 15% { transform: translate(-50%, 0); opacity: 1; } 85% { transform: translate(-50%, 0); opacity: 1; } 100% { transform: translate(-50%, -50px); opacity: 0; } }
+
+        /* 數據採集 (DAQ) 樣式 */
+        .daq-panel { background: rgba(0,0,0,0.3); border-radius: 8px; padding: 12px; margin-top: 15px; border: 1px solid rgba(59, 130, 246, 0.3); }
+        .btn-record { background: #ef4444; color: white; border: none; }
+        .btn-record:hover { background: #dc2626; }
+        .btn-recording { background: #475569; color: white; animation: pulse 2s infinite; border: none; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); } 70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); } 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); } }
+        
+        /* 測量工具開關動畫 */
+        .toggle-dot { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+        
+        /* 能量柱状图样式 */
+        .energy-bar-container { display: flex; align-items: flex-end; height: 100px; gap: 10px; margin-top: 10px; padding: 10px; background: rgba(0,0,0,0.2); border-radius: 8px; }
+        .energy-col { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+        .bar-wrapper { width: 100%; height: 80px; background: rgba(255,255,255,0.05); border-radius: 4px; position: relative; overflow: hidden; }
+        .bar { position: absolute; bottom: 0; width: 100%; transition: height 0.05s linear; border-radius: 4px; }
+        #bar-ke { background: linear-gradient(to top, #10b981, #34d399); }
+        #bar-pe { background: linear-gradient(to top, #3b82f6, #60a5fa); }
+        #bar-te { background: linear-gradient(to top, #f59e0b, #fbbf24); }
+        .energy-label { font-size: 0.7rem; margin-top: 4px; color: #94a3b8; }
+    </style>
+</head>
+<body>
+
+<div id="canvas-container">
+    <canvas id="simCanvas"></canvas>
+    
+    <!-- 實驗手冊按鈕 (左上角) -->
+    <button id="btn-lab-toggle" class="fixed top-4 left-4 z-50 bg-indigo-600 text-white px-4 py-2.5 rounded-lg shadow-lg hover:bg-indigo-500 transition-all font-medium flex items-center gap-2 border border-indigo-500">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+        實驗手冊
+    </button>
+
+    <!-- 實驗手冊面板 -->
+    <div class="lab-panel fixed top-0 left-0 h-full w-80 bg-slate-900/95 backdrop-blur-md border-r border-slate-700 shadow-2xl p-6 overflow-y-auto" id="lab-panel">
+        <div class="flex justify-between items-center mb-6 border-b border-slate-700 pb-4 mt-12">
+            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                <svg class="w-6 h-6 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                引導式實驗
+            </h2>
+            <button id="btn-lab-close" class="text-slate-400 hover:text-white p-1">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+
+        <div class="mb-6">
+            <label class="block text-sm font-medium text-slate-400 mb-2">選擇實驗模組：</label>
+            <select id="lab-selector" class="w-full bg-slate-800 border border-slate-600 text-white rounded-lg p-2.5 outline-none focus:border-indigo-500 transition-colors text-sm">
+                <option value="0">--- 自由沙盒模式 ---</option>
+                <option value="1">實驗一：測量未知星球重力</option>
+                <option value="2">實驗二：大角度非線性修正</option>
+                <option value="3">實驗三：阻尼與能量耗散</option>
+            </select>
+        </div>
+
+        <div id="lab-content-area" class="hidden">
+            <h3 id="lab-title" class="text-lg font-bold text-indigo-300 mb-2"></h3>
+            <p id="lab-desc" class="text-sm text-slate-400 mb-4 leading-relaxed"></p>
+            
+            <!-- 方程式展示區 -->
+            <div id="lab-formula-container" class="mb-6"></div>
+            
+            <h4 class="text-sm font-semibold text-white mb-3 uppercase tracking-wider">實操步驟 (Checklist)</h4>
+            <div id="lab-steps" class="flex flex-col gap-1">
+                <!-- 步驟會由 JS 動態生成 -->
+            </div>
+            
+            <div class="mt-8 p-4 bg-indigo-900/30 border border-indigo-500/30 rounded-lg">
+                <h4 class="text-xs font-bold text-indigo-400 mb-1">💡 分析提示</h4>
+                <p id="lab-tip" class="text-xs text-slate-300 leading-relaxed"></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 懸浮設置按鈕 (用於呼出控制台) -->
+    <button id="btn-panel-toggle" class="fixed top-4 right-4 z-50 bg-slate-800 text-slate-300 p-2.5 rounded-full border border-slate-600 shadow-lg hover:bg-slate-700 hover:text-white transition-all">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+    </button>
+
+    <!-- 🎒 方程式圖鑑按鈕 (右下角) -->
+    <button id="btn-inventory-toggle" class="fixed bottom-6 right-6 z-40 bg-slate-800 text-amber-400 px-4 py-2.5 rounded-full border border-slate-600 shadow-xl hover:bg-slate-700 hover:text-amber-300 transition-all font-medium flex items-center gap-2">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path></svg>
+        圖鑑 <span id="inventory-badge" class="bg-amber-500 text-slate-900 text-xs font-bold px-2 py-0.5 rounded-full ml-1">0</span>
+    </button>
+
+    <!-- 🎒 方程式圖鑑面板 -->
+    <div id="inventory-panel" class="inventory-panel inventory-hidden fixed bottom-20 right-6 w-80 max-h-[60vh] bg-slate-900/95 backdrop-blur-md border border-slate-700 shadow-2xl rounded-2xl flex flex-col">
+        <div class="flex justify-between items-center p-4 border-b border-slate-700">
+            <h2 class="text-lg font-bold text-amber-400 flex items-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477-4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                我的物理方程式
+            </h2>
+            <button id="btn-inventory-close" class="text-slate-400 hover:text-white p-1">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+        
+        <!-- 玩家狀態欄 (Level & EXP System) 移入圖鑑內部 -->
+        <div class="px-4 pt-4 pb-3 bg-slate-800/50 border-b border-slate-700 shadow-inner">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">研究員等級</span>
+                <div class="bg-amber-500 text-slate-900 text-xs font-black px-2 py-0.5 rounded shadow-sm tracking-wider">
+                    Lv.<span id="player-level" class="text-sm">1</span>
+                </div>
+            </div>
+            <div class="h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-700 shadow-inner relative w-full">
+                <div id="player-exp-fill" class="h-full bg-gradient-to-r from-amber-400 to-yellow-300 w-0 transition-all duration-500 ease-out"></div>
+            </div>
+            <div class="text-[10px] text-amber-400/80 font-mono font-medium text-right mt-1">
+                EXP: <span id="player-exp-text">0</span>%
+            </div>
+        </div>
+
+        <div id="inventory-list" class="p-4 overflow-y-auto flex-1 flex flex-col gap-3">
+            <!-- 收集的方程式會顯示在這裡 -->
+            <div class="text-center text-slate-500 text-sm py-4">圖鑑空空如也，去實驗中收集吧！</div>
+        </div>
+    </div>
+
+    <div class="control-panel" id="control-panel">
+        <div class="flex justify-between items-start mb-4 border-b border-slate-600 pb-2">
+            <h2 class="text-xl font-bold text-white">单摆控制台 <span class="text-sm font-normal text-slate-400 block mt-1">First Principles RK4 Engine</span></h2>
+            <!-- 手機版面板內部的關閉按鈕 -->
+            <button id="btn-panel-close" class="text-slate-400 hover:text-white p-1 md:hidden">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+            </button>
+        </div>
+        
+        <div class="control-group">
+            <label><span>摆长 (Length)</span> <span id="val-length">1.0 m</span></label>
+            <input type="range" id="slider-length" min="0.5" max="2.5" step="0.1" value="1.5">
+        </div>
+        
+        <div class="control-group">
+            <label><span>质量 (Mass)</span> <span id="val-mass">1.0 kg</span></label>
+            <input type="range" id="slider-mass" min="0.1" max="5.0" step="0.1" value="1.0">
+        </div>
+        
+        <div class="control-group">
+            <label><span>重力加速度 (Gravity)</span> <span id="val-gravity">9.81 m/s²</span></label>
+            <input type="range" id="slider-gravity" min="1.62" max="20" step="0.01" value="9.81">
+        </div>
+        
+        <div class="control-group">
+            <label><span>空气阻力 (Damping)</span> <span id="val-damping">0.05</span></label>
+            <input type="range" id="slider-damping" min="0" max="1" step="0.01" value="0.05">
+        </div>
+
+        <div class="mt-6">
+            <button id="btn-toggle" class="btn">暂停 (Pause)</button>
+            <button id="btn-reset" class="btn btn-outline">重置 (Reset)</button>
+        </div>
+
+        <!-- 📏 測量工具 (Measuring Tools) -->
+        <div class="mb-4 bg-slate-800/60 p-3 rounded-lg border border-slate-600 shadow-inner">
+            <h3 class="text-sm font-semibold text-emerald-400 mb-3 flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                測量工具 (Manual Tools)
+            </h3>
+            
+            <!-- 角度尺開關 -->
+            <label class="flex items-center justify-between cursor-pointer mb-3">
+                <span class="text-sm text-slate-300">顯示角度尺 (Protractor)</span>
+                <div class="relative">
+                    <input type="checkbox" id="toggle-protractor" class="sr-only">
+                    <div class="block bg-slate-700 w-10 h-6 rounded-full transition-colors" id="protractor-bg"></div>
+                    <div class="toggle-dot absolute left-1 top-1 bg-white w-4 h-4 rounded-full" id="protractor-dot"></div>
+                </div>
+            </label>
+
+            <!-- 數位秒錶 -->
+            <div class="bg-slate-950 border border-slate-700 rounded p-2 mb-2 flex justify-center items-center font-mono text-2xl text-emerald-400 tracking-wider shadow-inner font-bold">
+                <span id="stopwatch-display">00:00.00</span>
+            </div>
+            <div class="flex gap-2">
+                <button id="btn-sw-toggle" class="btn !bg-slate-700 hover:!bg-slate-600 flex-1 !mb-0 text-xs">啟動 (Start)</button>
+                <button id="btn-sw-reset" class="btn btn-outline flex-1 !mb-0 text-xs">歸零 (Reset)</button>
+            </div>
+        </div>
+
+        <!-- 數據採集 DAQ 模組 (SaaS Premium 功能雛形) -->
+        <div class="daq-panel">
+            <h3 class="text-sm font-semibold text-slate-300 mb-3 flex items-center gap-2">
+                <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                實驗數據採集 (DAQ)
+            </h3>
+            <div class="flex gap-2 mb-2">
+                <button id="btn-record" class="btn btn-record flex-1 !mb-0 text-sm">🔴 開始錄製</button>
+                <button id="btn-export" class="btn btn-outline flex-1 !mb-0 text-sm disabled:opacity-50 disabled:cursor-not-allowed" disabled>💾 匯出 CSV</button>
+            </div>
+            <div class="text-xs text-slate-400 text-right" id="data-counter">已記錄: 0 筆資料</div>
+        </div>
+
+        <div class="mt-4">
+            <h3 class="text-sm font-semibold text-slate-300 mb-2">实时能量监控 (Joules)</h3>
+            <div class="energy-bar-container">
+                <div class="energy-col">
+                    <div class="bar-wrapper"><div id="bar-ke" class="bar" style="height: 0%;"></div></div>
+                    <span class="energy-label">动能 KE</span>
+                </div>
+                <div class="energy-col">
+                    <div class="bar-wrapper"><div id="bar-pe" class="bar" style="height: 0%;"></div></div>
+                    <span class="energy-label">势能 PE</span>
+                </div>
+                <div class="energy-col">
+                    <div class="bar-wrapper"><div id="bar-te" class="bar" style="height: 0%;"></div></div>
+                    <span class="energy-label">总能 TE</span>
+                </div>
+            </div>
+            <div class="text-xs text-slate-400 mt-2 text-center" id="energy-text">KE: 0.0 | PE: 0.0 | TE: 0.0</div>
+        </div>
+        
+        <div class="mt-4 text-xs text-slate-500 text-center">
+            提示：你可以直接用鼠标/手指拖拽摆球来改变初始角度。
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d', { alpha: false }); // 优化渲染性能
+    
+    // UI Elements
+    const s_length = document.getElementById('slider-length');
+    const s_mass = document.getElementById('slider-mass');
+    const s_gravity = document.getElementById('slider-gravity');
+    const s_damping = document.getElementById('slider-damping');
+    const btn_toggle = document.getElementById('btn-toggle');
+    const btn_reset = document.getElementById('btn-reset');
+    const btn_record = document.getElementById('btn-record');
+    const btn_export = document.getElementById('btn-export');
+    const data_counter = document.getElementById('data-counter');
+    const btn_panel_toggle = document.getElementById('btn-panel-toggle');
+    const btn_panel_close = document.getElementById('btn-panel-close');
+    const control_panel = document.getElementById('control-panel');
+
+    // 新增測量工具 UI 變數
+    const toggle_protractor = document.getElementById('toggle-protractor');
+    const protractor_bg = document.getElementById('protractor-bg');
+    const protractor_dot = document.getElementById('protractor-dot');
+    const btn_sw_toggle = document.getElementById('btn-sw-toggle');
+    const btn_sw_reset = document.getElementById('btn-sw-reset');
+    const stopwatch_display = document.getElementById('stopwatch-display');
+
+    // 新增的實驗手冊 UI 變數
+    const btn_lab_toggle = document.getElementById('btn-lab-toggle');
+    const btn_lab_close = document.getElementById('btn-lab-close');
+    const lab_panel = document.getElementById('lab-panel');
+    const lab_selector = document.getElementById('lab-selector');
+    const lab_content_area = document.getElementById('lab-content-area');
+    const lab_title = document.getElementById('lab-title');
+    const lab_desc = document.getElementById('lab-desc');
+    const lab_steps = document.getElementById('lab-steps');
+    const lab_tip = document.getElementById('lab-tip');
+    const lab_formula_container = document.getElementById('lab-formula-container');
+
+    // 圖鑑系統 UI 變數
+    const btn_inventory_toggle = document.getElementById('btn-inventory-toggle');
+    const btn_inventory_close = document.getElementById('btn-inventory-close');
+    const inventory_panel = document.getElementById('inventory-panel');
+    const inventory_list = document.getElementById('inventory-list');
+    const inventory_badge = document.getElementById('inventory-badge');
+
+    // 玩家狀態 UI 變數 (RPG 系統)
+    const player_level = document.getElementById('player-level');
+    const player_exp_fill = document.getElementById('player-exp-fill');
+    const player_exp_text = document.getElementById('player-exp-text');
+
+    // 實驗手冊面板顯示/隱藏邏輯
+    lab_panel.classList.add('lab-hidden'); // 預設隱藏
+    btn_lab_toggle.addEventListener('click', () => {
+        lab_panel.classList.toggle('lab-hidden');
+        // 手機版互斥顯示：如果開了左邊，就關掉右邊
+        if (window.innerWidth < 768 && !lab_panel.classList.contains('lab-hidden')) {
+            control_panel.classList.add('panel-hidden'); 
+        }
+    });
+    btn_lab_close.addEventListener('click', () => {
+        lab_panel.classList.add('lab-hidden');
+    });
+
+    // 控制面板顯示/隱藏邏輯
+    btn_panel_toggle.addEventListener('click', () => {
+        control_panel.classList.toggle('panel-hidden');
+        // 手機版互斥顯示：如果開了右邊，就關掉左邊
+        if (window.innerWidth < 768 && !control_panel.classList.contains('panel-hidden')) {
+            lab_panel.classList.add('lab-hidden');
+        }
+    });
+    btn_panel_close.addEventListener('click', () => {
+        control_panel.classList.add('panel-hidden');
+    });
+    
+    // 為了手機端體驗，如果屏幕寬度小於 768px，初始狀態自動隱藏控制台
+    if (window.innerWidth < 768) {
+        control_panel.classList.add('panel-hidden');
+    }
+
+    // --- RPG 經驗值系統 (LocalStorage) ---
+    let playerStats = JSON.parse(localStorage.getItem('fp_physics_stats') || '{"level": 1, "exp": 0}');
+    
+    function getExpRequired(level) {
+        return level * 100; // 升級所需經驗值公式：等級 * 100
+    }
+
+    function updatePlayerUI() {
+        player_level.innerText = playerStats.level;
+        let reqExp = getExpRequired(playerStats.level);
+        let expPercent = (playerStats.exp / reqExp) * 100;
+        player_exp_fill.style.width = `${expPercent}%`;
+        player_exp_text.innerText = Math.floor(expPercent);
+    }
+    updatePlayerUI(); // 初始化 UI
+
+    function gainExp(amount, eventX, eventY) {
+        // 浮動文字動畫
+        if (eventX && eventY) {
+            const popup = document.createElement('div');
+            popup.className = 'exp-popup text-xl';
+            popup.innerText = `+${amount} XP`;
+            popup.style.left = `${eventX}px`;
+            popup.style.top = `${eventY}px`;
+            document.body.appendChild(popup);
+            setTimeout(() => popup.remove(), 1200);
+        }
+
+        playerStats.exp += amount;
+        let reqExp = getExpRequired(playerStats.level);
+        
+        // 判斷是否升級
+        if (playerStats.exp >= reqExp) {
+            playerStats.exp -= reqExp;
+            playerStats.level += 1;
+            
+            // 升級特效
+            const toast = document.createElement('div');
+            toast.className = 'level-up-toast text-lg flex items-center gap-2';
+            toast.innerHTML = `🌟 升級了！達到 Level ${playerStats.level}`;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+        
+        localStorage.setItem('fp_physics_stats', JSON.stringify(playerStats));
+        updatePlayerUI();
+    }
+
+    // --- 方程式圖鑑與儲存系統 (LocalStorage) ---
+    // 儲存格式: { 'id1': { latex: '...', name: '...', history: '...' }, 'id2': ... }
+    let collectedFormulas = JSON.parse(localStorage.getItem('fp_physics_formulas') || '{}');
+
+    function updateInventoryUI() {
+        const ids = Object.keys(collectedFormulas);
+        inventory_badge.innerText = ids.length;
+        
+        if (ids.length === 0) {
+            inventory_list.innerHTML = `<div class="text-center text-slate-500 text-sm py-4">圖鑑空空如也，去實驗中完成任務收集吧！</div>`;
+            return;
+        }
+
+        inventory_list.innerHTML = '';
+        ids.forEach(id => {
+            const f = collectedFormulas[id];
+            const div = document.createElement('div');
+            div.className = "bg-slate-800 border border-slate-600 rounded-lg p-3 group transition-colors hover:border-amber-500/50";
+            div.innerHTML = `
+                <div class="text-xs font-bold text-amber-400 mb-2 flex justify-between items-center">
+                    <span>${f.name}</span>
+                    <span class="text-[10px] bg-slate-700 px-2 py-0.5 rounded text-slate-300">已解鎖</span>
+                </div>
+                <div id="inv-katex-${id}" class="text-center text-white overflow-x-auto py-2"></div>
+                <div class="mt-2 pt-2 border-t border-slate-700">
+                    <p class="text-[11px] text-slate-400 leading-relaxed text-justify">
+                        <span class="text-indigo-400 font-semibold">📖 歷史檔案：</span>${f.history}
+                    </p>
+                </div>
+            `;
+            inventory_list.appendChild(div);
+            // 確保 KaTeX 渲染
+            if (typeof katex !== 'undefined') {
+                katex.render(f.latex, div.querySelector(`#inv-katex-${id}`), { throwOnError: false, displayMode: true });
+            }
+        });
+    }
+    // 初始化更新
+    updateInventoryUI();
+
+    btn_inventory_toggle.addEventListener('click', () => {
+        inventory_panel.classList.toggle('inventory-hidden');
+    });
+    btn_inventory_close.addEventListener('click', () => {
+        inventory_panel.classList.add('inventory-hidden');
+    });
+
+    // 收集公式功能
+    window.collectFormula = function(id, name, latex, history, event) {
+        // 動畫效果
+        const card = document.getElementById(`formula-card-${id}`);
+        if(card) {
+            card.classList.add('formula-collected');
+        }
+        
+        // 給予經驗值 (傳入滑鼠點擊的座標以顯示特效)
+        gainExp(50, event.clientX, event.clientY);
+        
+        // 儲存到 LocalStorage
+        if (!collectedFormulas[id]) {
+            collectedFormulas[id] = { name: name, latex: latex, history: decodeURIComponent(history) };
+            localStorage.setItem('fp_physics_formulas', JSON.stringify(collectedFormulas));
+            updateInventoryUI();
+            
+            // 讓圖鑑按鈕跳動一下提示
+            btn_inventory_toggle.classList.add('scale-110', 'bg-slate-700', 'shadow-amber-500/50');
+            setTimeout(() => btn_inventory_toggle.classList.remove('scale-110', 'bg-slate-700', 'shadow-amber-500/50'), 300);
+        }
+    };
+
+    // --- 實驗模組資料與腳本邏輯 ---
+    const labData = {
+        1: {
+            title: "🪐 測量未知星球重力",
+            desc: "你已登陸一顆未知星球。單擺週期公式為 T = 2π√(L/g)。請透過測量不同擺長下的週期，反推該星球的真實重力加速度。",
+            formula: {
+                id: 'pendulum_period',
+                name: '理想單擺週期公式',
+                latex: 'T = 2\\pi\\sqrt{\\frac{L}{g}}',
+                history: '傳說 1583 年，年輕的伽利略在比薩大教堂觀察吊燈搖晃，發現無論擺幅大小，來回一次的時間似乎都相同（單擺等時性）。這啟發了荷蘭物理學家惠更斯發明了極度精準的擺鐘，徹底改變了人類航海與測量時間的歷史！'
+            },
+            tip: "將匯出的 CSV 放入 Excel，找到波形最高點之間的時間差即為週期 T。繪製 T² 對 L 的關係圖，其斜率為 4π²/g。",
+            steps: [
+                "將阻尼 (Damping) 設為 0 以減少誤差",
+                "將擺長 (Length) 設為 1.0 m",
+                "拉至小角度 (約10度以內) 並釋放",
+                "開啟 DAQ 錄製 5 到 10 個完整週期後匯出",
+                "更改擺長為 1.5 m 和 2.0 m，重複上述錄製"
+            ],
+            onStart: () => {
+                // 模擬未知重力 (鎖定為火星的 3.72)
+                g = 3.72;
+                s_gravity.value = 3.72;
+                s_gravity.disabled = true;
+                document.getElementById('val-gravity').innerText = "??? m/s²";
+                document.getElementById('val-gravity').classList.add('text-red-400', 'font-bold');
+            },
+            onEnd: () => {
+                s_gravity.disabled = false;
+                document.getElementById('val-gravity').classList.remove('text-red-400', 'font-bold');
+                g = parseFloat(s_gravity.value);
+                document.getElementById('val-gravity').innerText = g.toFixed(2) + ' m/s²';
+            }
+        },
+        2: {
+            title: "📐 大角度非線性修正",
+            desc: "課本常說單擺週期與角度無關，但這僅限於小角度近似 (sinθ ≈ θ)。讓我們來挑戰極限，觀察大角度下的真實物理現象！",
+            formula: {
+                id: 'pendulum_large_angle',
+                name: '大角度週期修正 (泰勒展開)',
+                latex: 'T \\approx 2\\pi\\sqrt{\\frac{L}{g}}\\left(1 + \\frac{1}{16}\\theta_0^2 + \\dots \\right)',
+                history: '中學課本常把世界簡化為「線性系統」。但真實世界充滿了非線性！當擺動角度變大時，必須引入「第一類完全橢圓積分」才能精確求解。這提醒我們：線性模型通常只是微小擾動下的一個完美近似。'
+            },
+            tip: "比較 10 度和 90 度的 CSV 數據，你會發現大角度的週期明顯變長了。這正是我們自研 RK4 引擎比普通遊戲引擎精準的證明！",
+            steps: [
+                "確保阻尼 (Damping) 設為 0",
+                "將擺球拉至微小角度 (約 10 度)，錄製並匯出數據",
+                "將擺球拉至水平 (90 度)，錄製並匯出數據",
+                "將擺球拉至接近頂部 (160 度)，錄製並匯出",
+                "在 Excel 中並排比較這三組數據的週期 T"
+            ],
+            onStart: () => {}, onEnd: () => {}
+        },
+        3: {
+            title: "📉 阻尼與能量耗散",
+            desc: "現實中的系統總是伴隨能量散失。觀察空氣阻力如何消耗系統的總機械能，並尋找其數學規律。",
+            formula: {
+                id: 'energy_damping',
+                name: '阻尼衰減方程式',
+                latex: 'E(t) = E_0 e^{-\\gamma t}',
+                history: '能量不會憑空消失，它只是轉換了形式。空氣阻力將單擺宏觀的機械能，轉化為了微觀空氣分子的熱能（熱力學第二定律的熵增現象）。在電子學中，這與 RLC 電路裡電阻 (R) 消耗電能的數學模型如出一轍！'
+            },
+            tip: "在 Excel 中繪製「總能 (TotalEnergy)」對「時間 (Time)」的圖表，並嘗試添加『指數趨勢線』。這與電子學中的 RLC 電路衰減方程式極為相似！",
+            steps: [
+                "將空氣阻力 (Damping) 設為 0.2",
+                "將擺球拉至水平 90 度",
+                "點擊開始錄製，並釋放擺球",
+                "觀察右下角「總能 TE」柱狀圖的實時下降現象",
+                "錄製至少 20 秒後匯出數據"
+            ],
+            onStart: () => {
+                s_damping.value = 0.2;
+                damping = 0.2;
+                document.getElementById('val-damping').innerText = "0.20";
+            },
+            onEnd: () => {}
+        }
+    };
+
+    let currentLab = 0;
+
+    lab_selector.addEventListener('change', (e) => {
+        const labId = parseInt(e.target.value);
+        
+        // 清理上一個實驗的環境設定
+        if (currentLab !== 0 && labData[currentLab].onEnd) {
+            labData[currentLab].onEnd();
+        }
+        
+        currentLab = labId;
+        btn_reset.click(); // 重置模擬狀態
+        
+        if (labId === 0) {
+            lab_content_area.classList.add('hidden');
+            return;
+        }
+        
+        // 載入新實驗內容
+        const lab = labData[labId];
+        lab_title.innerText = lab.title;
+        lab_desc.innerText = lab.desc;
+        lab_tip.innerText = lab.tip;
+        
+        // 動態生成方程式卡片
+        lab_formula_container.innerHTML = '';
+        if (lab.formula && !collectedFormulas[lab.formula.id]) {
+            // 如果還沒收集過，顯示可收集的卡片 (使用 encodeURIComponent 避免引號破壞 HTML 結構)
+            const safeHistory = encodeURIComponent(lab.formula.history);
+            lab_formula_container.innerHTML = `
+                <div id="formula-card-${lab.formula.id}" class="formula-card group relative bg-slate-800 border border-slate-600 rounded-xl p-4 mb-2 cursor-pointer overflow-hidden" onclick="collectFormula('${lab.formula.id}', '${lab.formula.name}', '${lab.formula.latex.replace(/\\/g, '\\\\')}', '${safeHistory}', event)">
+                    <div class="absolute top-2 right-2 text-slate-500 group-hover:text-indigo-400 transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"></path></svg>
+                    </div>
+                    <div class="text-xs font-semibold text-indigo-400 mb-2">${lab.formula.name}</div>
+                    <div id="katex-container-${lab.formula.id}" class="flex justify-center my-2 text-white"></div>
+                    <div class="text-[10px] text-slate-500 text-center mt-2 group-hover:text-indigo-300 transition-colors">✨ 點擊以收集並獲得 XP！</div>
+                </div>
+            `;
+            // 等待 DOM 更新後渲染 KaTeX
+            setTimeout(() => {
+                if(typeof katex !== 'undefined') {
+                    katex.render(lab.formula.latex, document.getElementById(`katex-container-${lab.formula.id}`), {
+                        throwOnError: false,
+                        displayMode: true
+                    });
+                }
+            }, 10);
+        } else if (lab.formula && collectedFormulas[lab.formula.id]) {
+            // 已經收集過，顯示已收集提示
+            lab_formula_container.innerHTML = `
+                <div class="bg-indigo-900/20 border border-indigo-500/20 rounded-lg p-3 mb-2 flex items-center justify-between">
+                    <span class="text-xs text-indigo-300">✅ 已解鎖：${lab.formula.name}</span>
+                    <span class="text-xs text-slate-500 border border-slate-600 px-2 rounded-full cursor-pointer hover:bg-slate-800" onclick="btn_inventory_toggle.click()">查看圖鑑</span>
+                </div>
+            `;
+        }
+
+        // 動態生成 Checklist
+        lab_steps.innerHTML = '';
+        lab.steps.forEach((step, index) => {
+            const stepId = `step-${index}`;
+            lab_steps.innerHTML += `
+                <label class="lab-step">
+                    <input type="checkbox" id="${stepId}">
+                    <span>${step}</span>
+                </label>
+            `;
+        });
+        
+        lab_content_area.classList.remove('hidden');
+        
+        // 觸發該實驗的特殊設定
+        if (lab.onStart) {
+            lab.onStart();
+        }
+    });
+
+    // 物理参数 (MKS 单位制)
+    let L = parseFloat(s_length.value);
+    let m = parseFloat(s_mass.value);
+    let g = parseFloat(s_gravity.value);
+    let damping = parseFloat(s_damping.value);
+    
+    // 状态变量
+    let theta = Math.PI / 4; // 初始角度 45度
+    let omega = 0;           // 角速度
+    
+    // 渲染参数
+    let PIXELS_PER_METER = 200; // 缩放比例：1米在屏幕上代表200像素
+    let pivot = { x: 0, y: 0 }; // 悬挂点坐标（将在resize中初始化）
+    let isPaused = false;
+    let isDragging = false; // 拖拽擺球
+    let isDraggingPivot = false; // 拖拽平臺
+    let trace = []; // 轨迹点
+    
+    // 測量工具狀態
+    let showProtractor = false;
+    let stopwatchRunning = false;
+    let stopwatchTime = 0;
+
+    // 數據採集系統 (DAQ)
+    let simTime = 0;
+    let isRecording = false;
+    let dataLog = [];
+    let timeSinceLastRecord = 0;
+    const RECORD_RATE = 0.05; // 20Hz 採樣率
+    
+    // 时间步长
+    const dt = 1/60; // 模拟时间步 (秒)
+
+    // 窗口调整
+    function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        // 根据屏幕大小动态调整悬挂点和缩放
+        pivot.x = canvas.width / 2;
+        pivot.y = canvas.height * 0.15; 
+        // 在小屏幕上缩小比例防止出界
+        PIXELS_PER_METER = Math.min(200, canvas.height * 0.4 / 2.5); 
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // ---------------------------------------------------------
+    // 物理引擎：四阶龙格-库塔 (RK4) 求解非线性常微分方程
+    // 第一性原理： theta'' = -(g/L) * sin(theta) - (damping/m) * theta'
+    // ---------------------------------------------------------
+    function getAlpha(currentTheta, currentOmega) {
+        return -(g / L) * Math.sin(currentTheta) - (damping / m) * currentOmega;
+    }
+
+    function updatePhysics() {
+        if (isPaused || isDragging || isDraggingPivot) return;
+
+        // 更新模擬時間
+        simTime += dt;
+
+        // RK4 Integration
+        let k1_theta = currentOmega = omega;
+        let k1_omega = getAlpha(theta, omega);
+
+        let k2_theta = omega + 0.5 * dt * k1_omega;
+        let k2_omega = getAlpha(theta + 0.5 * dt * k1_theta, omega + 0.5 * dt * k1_omega);
+
+        let k3_theta = omega + 0.5 * dt * k2_omega;
+        let k3_omega = getAlpha(theta + 0.5 * dt * k2_theta, omega + 0.5 * dt * k2_omega);
+
+        let k4_theta = omega + dt * k3_omega;
+        let k4_omega = getAlpha(theta + dt * k3_theta, omega + dt * k3_omega);
+
+        theta += (dt / 6) * (k1_theta + 2 * k2_theta + 2 * k3_theta + k4_theta);
+        omega += (dt / 6) * (k1_omega + 2 * k2_omega + 2 * k3_omega + k4_omega);
+
+        // 更新秒錶 (與模擬時間同步，若暫停則秒錶也暫停)
+        if (stopwatchRunning) {
+            stopwatchTime += dt;
+        }
+
+        // 记录轨迹 (只保留最近的几秒)
+        let bobX = pivot.x + L * PIXELS_PER_METER * Math.sin(theta);
+        let bobY = pivot.y + L * PIXELS_PER_METER * Math.cos(theta);
+        trace.push({x: bobX, y: bobY});
+        if (trace.length > 50) trace.shift();
+        
+        // 處理數據採集
+        if (isRecording) {
+            timeSinceLastRecord += dt;
+            if (timeSinceLastRecord >= RECORD_RATE) {
+                let h = L * (1 - Math.cos(theta));
+                let PE = m * g * h;
+                let v = L * omega;
+                let KE = 0.5 * m * v * v;
+                dataLog.push({
+                    t: simTime,
+                    theta: theta,
+                    omega: omega,
+                    ke: KE,
+                    pe: PE,
+                    te: PE + KE
+                });
+                timeSinceLastRecord = 0;
+                data_counter.innerText = `已記錄: ${dataLog.length} 筆資料`;
+                if (dataLog.length > 0) btn_export.disabled = false;
+            }
+        }
+    }
+
+    // ---------------------------------------------------------
+    // 能量计算与 UI 更新
+    // ---------------------------------------------------------
+    function updateUI() {
+        // 更新秒錶顯示
+        let mins = Math.floor(stopwatchTime / 60);
+        let secs = Math.floor(stopwatchTime % 60);
+        let ms = Math.floor((stopwatchTime % 1) * 100);
+        stopwatch_display.innerText = 
+            `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}.${ms.toString().padStart(2, '0')}`;
+
+        // 计算能量
+        // 基准面设在单摆最低点 (h = L - L*cos(theta))
+        let h = L * (1 - Math.cos(theta));
+        let PE = m * g * h; // 势能
+        let v = L * omega;  // 线速度
+        let KE = 0.5 * m * v * v; // 动能
+        let TE = PE + KE; // 总机械能
+
+        // 理论最大能量 (起始高度为L) 用于柱状图比例
+        let maxEnergy = m * g * L * 2; 
+
+        document.getElementById('bar-ke').style.height = `${Math.min(100, (KE / maxEnergy) * 100)}%`;
+        document.getElementById('bar-pe').style.height = `${Math.min(100, (PE / maxEnergy) * 100)}%`;
+        document.getElementById('bar-te').style.height = `${Math.min(100, (TE / maxEnergy) * 100)}%`;
+        
+        document.getElementById('energy-text').innerText = `KE: ${KE.toFixed(1)}J | PE: ${PE.toFixed(1)}J | TE: ${TE.toFixed(1)}J`;
+    }
+
+    // ---------------------------------------------------------
+    // 逼真视觉渲染 (Canvas Rendering)
+    // ---------------------------------------------------------
+    function draw() {
+        // 1. 绘制深色实验室背景
+        ctx.fillStyle = '#0f172a'; // Tailwind slate-900
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // 绘制微妙的网格线增加工程感
+        ctx.strokeStyle = '#1e293b'; // slate-800
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for(let i=0; i<canvas.width; i+=PIXELS_PER_METER/2) { ctx.moveTo(i, 0); ctx.lineTo(i, canvas.height); }
+        for(let i=0; i<canvas.height; i+=PIXELS_PER_METER/2) { ctx.moveTo(0, i); ctx.lineTo(canvas.width, i); }
+        ctx.stroke();
+
+        let bobX = pivot.x + L * PIXELS_PER_METER * Math.sin(theta);
+        let bobY = pivot.y + L * PIXELS_PER_METER * Math.cos(theta);
+
+        // 2. 绘制轨迹 (Fade out 效果)
+        if (trace.length > 1) {
+            ctx.beginPath();
+            ctx.moveTo(trace[0].x, trace[0].y);
+            for (let i = 1; i < trace.length; i++) {
+                ctx.lineTo(trace[i].x, trace[i].y);
+            }
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.3)'; // blue-500 transparent
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.stroke();
+        }
+
+        // 全局阴影设置，增加3D真实感
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+        ctx.shadowBlur = 15;
+        ctx.shadowOffsetX = 5;
+        ctx.shadowOffsetY = 10;
+
+        // 3. 绘制摆杆 (细金属杆)
+        ctx.beginPath();
+        ctx.moveTo(pivot.x, pivot.y);
+        ctx.lineTo(bobX, bobY);
+        let rodGradient = ctx.createLinearGradient(pivot.x, pivot.y, bobX, bobY);
+        rodGradient.addColorStop(0, '#94a3b8'); // slate-400
+        rodGradient.addColorStop(1, '#64748b'); // slate-500
+        ctx.strokeStyle = rodGradient;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+
+        // 4.5 繪製全息角度尺 (Protractor)
+        if (showProtractor) {
+            ctx.save();
+            ctx.translate(pivot.x, pivot.y);
+            
+            // 半圓形半透明背景
+            ctx.beginPath();
+            ctx.arc(0, 0, 150, 0, Math.PI, false); // 繪製下半圓
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.05)';
+            ctx.fill();
+            
+            // 外圈圓弧
+            ctx.beginPath();
+            ctx.arc(0, 0, 150, 0, Math.PI, false);
+            ctx.strokeStyle = 'rgba(16, 185, 129, 0.4)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // 繪製刻度與文字
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.font = "11px monospace";
+            
+            for (let angle = -90; angle <= 90; angle += 10) {
+                // 物理模型中：正下方為 0 度，逆時針為負，順時針為正
+                let rad = angle * Math.PI / 180;
+                
+                // 起點與終點
+                let x1 = 140 * Math.sin(rad);
+                let y1 = 140 * Math.cos(rad);
+                let x2 = 150 * Math.sin(rad);
+                let y2 = 150 * Math.cos(rad);
+                
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                
+                // 每 30 度加粗加長
+                let isMajor = (angle % 30 === 0);
+                ctx.strokeStyle = isMajor ? 'rgba(16, 185, 129, 0.8)' : 'rgba(16, 185, 129, 0.3)';
+                ctx.lineWidth = isMajor ? 2 : 1;
+                ctx.stroke();
+                
+                // 繪製文字
+                if (isMajor) {
+                    let tx = 165 * Math.sin(rad);
+                    let ty = 165 * Math.cos(rad);
+                    ctx.fillStyle = "rgba(16, 185, 129, 0.8)";
+                    ctx.fillText(Math.abs(angle) + "°", tx, ty);
+                }
+            }
+            
+            // 繪製當前角度的追蹤指示線
+            let currentDeg = (theta * 180 / Math.PI).toFixed(1);
+            let cx = 150 * Math.sin(theta);
+            let cy = 150 * Math.cos(theta);
+            
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(cx, cy);
+            ctx.strokeStyle = '#f59e0b'; // Amber-500
+            ctx.lineWidth = 2;
+            ctx.setLineDash([4, 4]);
+            ctx.stroke();
+            ctx.setLineDash([]); // 恢復實線
+            
+            // 在追蹤線上顯示即時度數
+            ctx.fillStyle = '#f59e0b';
+            ctx.font = "bold 14px monospace";
+            // 讓文字浮動在虛線的一半位置
+            ctx.fillText(currentDeg + "°", cx * 0.7, cy * 0.7);
+            
+            ctx.restore();
+        }
+
+        // 5. 绘制悬挂点 (可移動的工業平臺)
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+        ctx.shadowBlur = 10;
+        ctx.shadowOffsetY = 5;
+        
+        // 平臺主體 (拖拽時會改變顏色以作提示)
+        ctx.fillStyle = isDraggingPivot ? '#3b82f6' : '#1e293b'; 
+        ctx.fillRect(pivot.x - 45, pivot.y - 15, 90, 30);
+        
+        // 平臺金屬細節
+        ctx.fillStyle = '#475569';
+        ctx.fillRect(pivot.x - 40, pivot.y - 10, 80, 20);
+        
+        // 頂部軌道線示意
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(pivot.x - 50, pivot.y - 18, 100, 3);
+        
+        // 軸心
+        ctx.beginPath();
+        ctx.arc(pivot.x, pivot.y, 6, 0, Math.PI * 2);
+        ctx.fillStyle = '#cbd5e1'; // 螺丝高光
+        ctx.fill();
+
+        // 5. 绘制摆球 (金属球体光影)
+        // 半径与质量成正比 (立方根关系，假设密度恒定)
+        let baseRadius = 15;
+        let r = baseRadius * Math.pow(m, 1/3); 
+        
+        ctx.beginPath();
+        ctx.arc(bobX, bobY, r, 0, Math.PI * 2);
+        
+        // 径向渐变模拟金属高光
+        // 光源假设在左上方
+        let grd = ctx.createRadialGradient(
+            bobX - r*0.3, bobY - r*0.3, r*0.1,  // 高光点
+            bobX, bobY, r                       // 边缘
+        );
+        
+        // 拖拽时改变颜色
+        if (isDragging) {
+            grd.addColorStop(0, '#60a5fa'); // 亮蓝色高光
+            grd.addColorStop(1, '#1e3a8a'); // 深蓝色边缘
+        } else {
+            grd.addColorStop(0, '#f8fafc'); // 白色高光
+            grd.addColorStop(0.2, '#94a3b8'); // 银色
+            grd.addColorStop(1, '#334155');   // 暗部
+        }
+
+        ctx.fillStyle = grd;
+        ctx.fill();
+        
+        // 清除阴影以免影响后续绘制
+        ctx.shadowColor = 'transparent';
+    }
+
+    // ---------------------------------------------------------
+    // 主循环
+    // ---------------------------------------------------------
+    function animate() {
+        updatePhysics();
+        draw();
+        updateUI();
+        requestAnimationFrame(animate);
+    }
+
+    // ---------------------------------------------------------
+    // 事件监听与交互
+    // ---------------------------------------------------------
+    
+    // 输入绑定
+    s_length.addEventListener('input', (e) => { L = parseFloat(e.target.value); document.getElementById('val-length').innerText = L.toFixed(1) + ' m'; trace = []; });
+    s_mass.addEventListener('input', (e) => { m = parseFloat(e.target.value); document.getElementById('val-mass').innerText = m.toFixed(1) + ' kg'; });
+    s_gravity.addEventListener('input', (e) => { g = parseFloat(e.target.value); document.getElementById('val-gravity').innerText = g.toFixed(2) + ' m/s²'; });
+    s_damping.addEventListener('input', (e) => { damping = parseFloat(e.target.value); document.getElementById('val-damping').innerText = damping.toFixed(2); });
+
+    btn_toggle.addEventListener('click', () => {
+        isPaused = !isPaused;
+        btn_toggle.innerText = isPaused ? "继续 (Resume)" : "暂停 (Pause)";
+        btn_toggle.className = isPaused ? "btn bg-emerald-500 hover:bg-emerald-600" : "btn bg-blue-500 hover:bg-blue-600";
+    });
+
+    btn_reset.addEventListener('click', () => {
+        theta = Math.PI / 4;
+        omega = 0;
+        trace = [];
+        simTime = 0; // 重置時間
+        // 注意：我們保留了手動秒錶的時間，不強制重置，讓學生可以累加計時
+        if (isPaused) btn_toggle.click(); // 恢复播放
+    });
+
+    // 測量工具邏輯
+    toggle_protractor.addEventListener('change', (e) => {
+        showProtractor = e.target.checked;
+        if (showProtractor) {
+            protractor_bg.classList.replace('bg-slate-700', 'bg-emerald-500');
+            protractor_dot.style.transform = 'translateX(100%)';
+        } else {
+            protractor_bg.classList.replace('bg-emerald-500', 'bg-slate-700');
+            protractor_dot.style.transform = 'translateX(0)';
+        }
+    });
+
+    btn_sw_toggle.addEventListener('click', () => {
+        stopwatchRunning = !stopwatchRunning;
+        btn_sw_toggle.innerText = stopwatchRunning ? "暫停 (Stop)" : "啟動 (Start)";
+        btn_sw_toggle.className = stopwatchRunning ? "btn !bg-amber-600 hover:!bg-amber-500 flex-1 !mb-0 text-xs" : "btn !bg-slate-700 hover:!bg-slate-600 flex-1 !mb-0 text-xs";
+    });
+
+    btn_sw_reset.addEventListener('click', () => {
+        stopwatchTime = 0;
+        updateUI(); // 立即更新畫面上的秒錶 00:00.00
+    });
+
+    // DAQ 控制邏輯
+    btn_record.addEventListener('click', () => {
+        isRecording = !isRecording;
+        if (isRecording) {
+            // 開始錄製：清空舊數據
+            dataLog = [];
+            simTime = 0;
+            timeSinceLastRecord = 0;
+            btn_record.innerText = "⏹ 停止錄製";
+            btn_record.className = "btn btn-recording flex-1 !mb-0 text-sm";
+            btn_export.disabled = true;
+            data_counter.innerText = `已記錄: 0 筆資料`;
+        } else {
+            // 停止錄製
+            btn_record.innerText = "🔴 開始錄製";
+            btn_record.className = "btn btn-record flex-1 !mb-0 text-sm";
+        }
+    });
+
+    btn_export.addEventListener('click', () => {
+        if (dataLog.length === 0) return;
+        
+        // 建立 CSV 內容
+        let csvContent = "Time(s),Angle(rad),AngularVelocity(rad/s),KineticEnergy(J),PotentialEnergy(J),TotalEnergy(J)\n";
+        dataLog.forEach(row => {
+            csvContent += `${row.t.toFixed(3)},${row.theta.toFixed(4)},${row.omega.toFixed(4)},${row.ke.toFixed(4)},${row.pe.toFixed(4)},${row.te.toFixed(4)}\n`;
+        });
+
+        // 觸發下載 (使用 Uint8Array 加入 BOM，確保 Excel 打開不會亂碼)
+        const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csvContent], { type: 'text/csv;charset=utf-8;' }); 
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.setAttribute("href", url);
+        link.setAttribute("download", `pendulum_data_${new Date().getTime()}.csv`);
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    });
+
+    // 鼠标/触摸交互 (交互式拖拽摆球与平臺)
+    function handleStart(e) {
+        let clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        let clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        
+        // 優先判定是否點擊平臺 (擴大判定範圍)
+        if (Math.abs(clientX - pivot.x) < 50 && Math.abs(clientY - pivot.y) < 30) {
+            isDraggingPivot = true;
+            trace = [];
+            return;
+        }
+
+        let bobX = pivot.x + L * PIXELS_PER_METER * Math.sin(theta);
+        let bobY = pivot.y + L * PIXELS_PER_METER * Math.cos(theta);
+        
+        // 扩大判定范围方便点击摆球
+        let dist = Math.sqrt(Math.pow(clientX - bobX, 2) + Math.pow(clientY - bobY, 2));
+        if (dist < 50) {
+            isDragging = true;
+            omega = 0; // 拖拽时角速度清零
+            trace = [];
+        }
+    }
+
+    function handleMove(e) {
+        if (!isDragging && !isDraggingPivot) return;
+        let clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        let clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        
+        if (isDraggingPivot) {
+            // 移動平臺
+            pivot.x = clientX;
+            pivot.y = clientY;
+            trace = [];
+            return;
+        }
+
+        if (isDragging) {
+            let dx = clientX - pivot.x;
+            let dy = clientY - pivot.y;
+            
+            // 计算新的角度
+            theta = Math.atan2(dx, dy);
+            omega = 0;
+            trace = [];
+        }
+    }
+
+    function handleEnd() {
+        isDragging = false;
+        isDraggingPivot = false;
+    }
+
+    canvas.addEventListener('mousedown', handleStart);
+    window.addEventListener('mousemove', handleMove); // 绑定在window上防止鼠标甩出canvas
+    window.addEventListener('mouseup', handleEnd);
+    
+    // 移动端触摸支持
+    canvas.addEventListener('touchstart', handleStart, {passive: false});
+    window.addEventListener('touchmove', handleMove, {passive: false});
+    window.addEventListener('touchend', handleEnd);
+
+    // 启动仿真
+    animate();
+
+</script>
+</body>
+</html>
