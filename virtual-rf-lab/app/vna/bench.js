@@ -1,6 +1,6 @@
 import {initBenchShell} from './bench-shell.js?v=20261026-fullheight';
 import {createGraphHistory,electricalEqual,connectionCandidates} from './bench-history.js?v=20261026-actions';
-import {initCourseShell} from './course-shell.js';
+import {initCourseShell} from './course-shell.js?v=20261120';
 const shell = initBenchShell();
 let course, bankKey, restoringBank=false, desiredVnaSettings=null;
 const B=window.BenchCore, C=window.VnaCore, el=id=>document.getElementById(id);
@@ -99,7 +99,7 @@ function renderVnaSnapshot(snapshot){
  const i=r.frequencies.reduce((best,f,index)=>Math.abs(f-settings.frequencyHz)<Math.abs(r.frequencies[best]-settings.frequencyHz)?index:best,0);
  const values=Object.fromEntries(C.names.map(n=>[n,r.s[n][i]]));result={...(result??{}),vna:{connected:true,s:values,gainDb:C.db(values.s21),path:r.metadata?.input?.path??[]}};
  el('bench-vna-path').textContent=(r.metadata?.input?.path??[]).join(' → ');
- el('bench-s-readouts').replaceChildren();for(const name of C.names){const n=text('div','');n.append(text('small',name.toUpperCase()),text('strong',format(C.db(values[name]))+' dB'),text('span',format(C.phase(values[name]),1)+'°'));el('bench-s-readouts').append(n);}
+ el('bench-s-readouts').replaceChildren();for(const name of C.names){const n=text('div','');n.append(text('small',name.toUpperCase()),text('strong',format(C.db(values[name]),3)+' dB'),text('span',format(C.phase(values[name]),1)+'°'));el('bench-s-readouts').append(n);}
  drawSmith(r.frequencies.map((_,j)=>Object.fromEntries(C.names.map(n=>[n,r.s[n][j]]))));
  drawLine(el('bench-gain'),r.frequencies,r.s.s21.map(C.db),{color:'#9edbb6',ylabel:'S21 / dB'});
  document.querySelector('.bench-results').classList.remove('is-stale');
@@ -200,7 +200,17 @@ async function measure(){
  if(!analysis.vna.connected&&!analysis.spectrum.connected)throw Error(analysis.vna.message);
  saveLocal();status('量測完成；3D 桌面與儀器面板使用同一筆捕獲。');
 }
-async function ensureScene(){if(sceneReady)return;sceneReady=true;try{const {BenchScene}=await import('./bench-scene.js?v=20261119-course');el('bench-stage').replaceChildren();scene=new BenchScene(el('bench-stage'),{onPort:safe(choosePort),onSelect:selectNode,onOpen:showQuickActions,onScreen:openInstrument,onMove:moveNode,onError:message=>status(typeof message==='string'?message:message.message,true)});scene.setLessonFraming(!!course?.activeLesson());scene.setGraph(graph);syncConnections();syncSceneReadouts();scene.setVisible(activeView==='bench');course?.update();}catch(error){el('bench-stage').replaceChildren(text('div','3D 顯示無法啟動。可從「器材」選擇元件、接線與量測。','bench-fallback'));status('3D 無法使用；可用器材面板接線。',true);}}
+function syncLabelButton(allVisible,count){
+ const button=el('bench-labels-show');
+ button.disabled=count===0;
+ const action=allVisible?'hide':'show';
+ if(button.dataset.action===action)return;
+ button.dataset.action=action;
+ button.textContent=allVisible?'隱藏全部標籤':'顯示全部標籤';
+ button.title=allVisible?'隱藏全部連接埠標籤':'顯示全部連接埠標籤';
+ button.setAttribute('aria-label',button.title);
+}
+async function ensureScene(){if(sceneReady)return;sceneReady=true;try{const {BenchScene}=await import('./bench-scene.js?v=20261120');el('bench-stage').replaceChildren();scene=new BenchScene(el('bench-stage'),{onPort:safe(choosePort),onSelect:selectNode,onOpen:showQuickActions,onScreen:openInstrument,onMove:moveNode,onLabelsChange:syncLabelButton,onError:message=>status(typeof message==='string'?message:message.message,true)});scene.setLessonFraming(!!course?.activeLesson());scene.setGraph(graph);syncConnections();syncSceneReadouts();scene.setVisible(activeView==='bench');course?.update();}catch(error){el('bench-stage').replaceChildren(text('div','3D 顯示無法啟動。可從「器材」選擇元件、接線與量測。','bench-fallback'));status('3D 無法使用；可用器材面板接線。',true);}}
 function switchView(view,writeHash=true){
  if(writeHash && course){course.panel(view);return;}
  hideQuickActions();
@@ -220,7 +230,7 @@ function wire(){
  el('bench-quick-labels').onclick=()=>scene?.toggleNodeLabels(quickNode);
  el('bench-quick-focus').onclick=()=>scene?.focusNode(quickNode);
  for(const key of Object.keys(observationPainters))el('bench-'+key+'-details').addEventListener('toggle',()=>queueObservation(key));
- el('bench-labels-show').onclick=()=>scene?.showAllLabels();
+ el('bench-labels-show').onclick=()=>scene?.toggleAllLabels();
  el('bench-harmonics').onclick=safe(()=>spectralPreset('harmonics'));
  el('bench-imd').onclick=safe(()=>spectralPreset('two-tone'));
  el('bench-open-sa').onclick=()=>switchView('sa');
@@ -327,6 +337,11 @@ async function init(){
      },
      choosePort:safe(choosePort),
      single:()=>window.LabVNA?.single(),
+     measureWithNoise(){
+       const vna=window.LabVNA;
+       vna.restoreSettings({...vna.instrumentSnapshot().settings,receiverMode:'realistic'});
+       return vna.single();
+     },
      extendCable(id,length){const next=structuredClone(graph);next.cables.find(c=>c.id===id).lengthM=length;changeGraph(next);},
      openPanel(parameter,format){window.LabVNA?.setInputSource('bench');window.LabVNA?.showTrace(parameter,format);switchView('vna');},
      disconnectCable:id=>changeGraph(B.disconnect(graph,id)),restoreNode:restore,

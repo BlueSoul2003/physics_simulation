@@ -15,12 +15,12 @@
     }).join(":").replace(/^TRIG:SEQ:/,"TRIG:");
   }
   class Controller {
-    constructor(dataset,{onChange=()=>{},delay}={}){
+    constructor(dataset,{onChange=()=>{},delay,sweepSeed=1}={}){
       this.dataset=dataset;this.onChange=onChange;this.delay=delay;this.input={kind:"lesson",message:"Standalone teaching DUT"};this.protection=null;
       this.settings=core.normalize({averageCount:16,realismModel:"SPEC"});this.record=null;this.held=null;this.calibration=null;this.correctionEnabled=true;
       this.traces=[{parameter:"s11",format:"SMIT",scale:10,reference:0},{parameter:"s21",format:"MLOG",scale:5,reference:20},{parameter:"s12",format:"MLOG",scale:5,reference:-40},{parameter:"s22",format:"SMIT",scale:10,reference:0}];
       this.activeTrace=0;this.markerHz=2e9;this.markerEnabled=true;this.triggerSource="INT";this.continuous=false;this.state="HOLD";this.averageTrigger=false;this.averageCounter=0;this.speed=20;
-      this.outputEnabled=false;this.activePort=0;this.sweepSeed=1;this.errors=[];this.pending=Promise.resolve();this._token=0;this._average=null;this._cancelWait=null;this._resolvePending=null;this._sweepDataset=null;
+      this.outputEnabled=false;this.activePort=0;this.sweepSeed=sweepSeed;this.errors=[];this.pending=Promise.resolve();this._token=0;this._average=null;this._cancelWait=null;this._resolvePending=null;this._sweepDataset=null;
     }
     _notify(){this.onChange(this);}
     _error(message,code=-222){this.errors.push({code,message:String(message).replace(/"/g,"'")});if(this.errors.length>20)this.errors.shift();}

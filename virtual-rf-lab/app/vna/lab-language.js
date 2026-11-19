@@ -1,4 +1,4 @@
-import { panelText } from './lab-language-static.js';
+import { panelText } from './lab-language-static.js?v=20261120';
 import { instrumentMessages } from './lab-language-messages.js';
 import { chineseWarnings } from './lab-language-warnings.js';
 

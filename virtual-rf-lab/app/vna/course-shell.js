@@ -1,6 +1,6 @@
-import {mountLesson} from './course-lesson.js';
+import {mountLesson} from './course-lesson.js?v=20261120';
 import {mountCatalog} from './course-catalog.js';
-import {setLabLanguage} from './lab-language.js';
+import {setLabLanguage} from './lab-language.js?v=20261120';
 
 const get = id => document.getElementById(id);
 const lessons = new Set(['amplifier', 'smith']);

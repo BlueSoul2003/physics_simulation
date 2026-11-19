@@ -125,7 +125,7 @@ function paintScreen(c,w,h,type,accent,state) {
     if(state.protection){c.fillStyle='#ffb265';c.font='32px Arial';c.fillText('Ovld Protection',350,190);c.fillText('RF OFF',390,245);}else if(state.connected){
       if(Array.isArray(state.s11)&&state.s11.length===2&&state.s11.every(Number.isFinite)){c.beginPath();c.arc(209+107*state.s11[0],211-107*state.s11[1],7,0,Math.PI*2);c.fill();}
       c.fillStyle='#95afbf';c.font='29px Arial';c.fillText('S21 / GAIN',387,140);
-      c.fillStyle='#e6b36c';c.font='53px Arial';c.fillText(number(state.gainDb)+' dB',387,210,340);
+      c.fillStyle='#e6b36c';c.font='53px Arial';c.fillText(number(state.gainDb,3)+' dB',387,210,340);
       c.fillStyle='#a3bed0';c.font='27px Arial';c.fillText(number(state.frequencyHz===null?null:state.frequencyHz/1e9,4)+' GHz',387,267,340);
     }else{
       c.fillStyle='#adc3d2';c.font='48px Arial';c.fillText(state.waiting?'READY':'NO PATH',378,191);
@@ -142,9 +142,9 @@ function disposeTree(group) {
 }
 
 export class BenchScene {
-  constructor(container,{onPort=()=>{},onSelect=()=>{},onOpen=()=>{},onScreen=onOpen,onMove=()=>{},onError=()=>{}}={}) {
+  constructor(container,{onPort=()=>{},onSelect=()=>{},onOpen=()=>{},onScreen=onOpen,onMove=()=>{},onLabelsChange=()=>{},onError=()=>{}}={}) {
     if(!(container instanceof HTMLElement))throw new TypeError('BenchScene requires an HTML container');
-    this.container=container;this.callbacks={onPort,onSelect,onOpen,onScreen,onMove,onError};this.nodes=new Map();this.dormant=new Map();this.cables=new Map();this.ports=new Map();
+    this.container=container;this.callbacks={onPort,onSelect,onOpen,onScreen,onMove,onLabelsChange,onError};this.nodes=new Map();this.dormant=new Map();this.cables=new Map();this.ports=new Map();
     this.hiddenLabels=new Set();this.labelsDirty=true;this.labelSizesDirty=true;
     try{const saved=JSON.parse(localStorage.getItem('virtual-rf-lab.labels.v1')||'[]');if(Array.isArray(saved))for(const value of saved.slice(0,72))if(typeof value==='string'&&/^[a-z_]+-\d+:[a-z0-9]+$/.test(value))this.hiddenLabels.add(value);}catch{}
     this.graph={nodes:[],cables:[]};this.selectedNode=null;this.selectedPort=null;this.flow={active:false,cableIds:null};
@@ -324,6 +324,7 @@ export class BenchScene {
         if(!entry){entry=this._buildNode(node);this.nodes.set(node.id,entry);}entry.data={...node};entry.group.position.x=Number(node.x)||0;entry.group.position.z=Number(node.z)||0;
       }
       for(const endpoint of this.hiddenLabels)if(!inventory.has(endpoint.split(':')[0]))this.hiddenLabels.delete(endpoint);
+      this._notifyLabelState();
       this.labelsDirty=true;this.labelSizesDirty=true;
       this.scene.updateMatrixWorld(true);this._syncCables();this._syncSelection();this.renderer.shadowMap.needsUpdate=true;this._requestRender();
     }catch(error){this._report(error);}
@@ -341,23 +342,32 @@ export class BenchScene {
     p.wrapper.classList.toggle('is-collapsed',collapsed);p.button.hidden=collapsed;
     p.toggle.textContent=collapsed?'●':'−';p.toggle.setAttribute('aria-label',(collapsed?'顯示 ':'隱藏 ')+p.endpoint+' 標籤');p.toggle.title=collapsed?'顯示標籤':'收起這個標籤';p.toggle.setAttribute('aria-expanded',String(!collapsed));
   }
+  _allLabelsVisible() {
+    return this.ports.size > 0 && [...this.ports.keys()].every(id=>!this.hiddenLabels.has(id));
+  }
+  _notifyLabelState() {
+    this.callbacks.onLabelsChange(this._allLabelsVisible(),this.ports.size);
+  }
+  _setLabels(ports,visible) {
+    for(const p of ports){
+      if(visible)this.hiddenLabels.delete(p.endpoint);else this.hiddenLabels.add(p.endpoint);
+      this._styleLabel(p);
+    }
+    this.labelsDirty=true;this.labelSizesDirty=true;this._requestRender();
+    try{localStorage.setItem('virtual-rf-lab.labels.v1',JSON.stringify([...this.hiddenLabels]));}catch{}
+    this._notifyLabelState();
+  }
   setLabelVisible(endpoint,visible,focus=false) {
     const p=this.ports.get(endpoint);if(!p)return;
-    if(visible)this.hiddenLabels.delete(endpoint);else this.hiddenLabels.add(endpoint);
-    this._styleLabel(p);this.labelsDirty=true;this.labelSizesDirty=true;this._requestRender();
-    try{localStorage.setItem('virtual-rf-lab.labels.v1',JSON.stringify([...this.hiddenLabels]));}catch{}
+    this._setLabels([p],visible);
     if(focus)p.toggle.focus({preventScroll:true});
   }
-  showAllLabels() {
-    this.hiddenLabels.clear();for(const p of this.ports.values())this._styleLabel(p);
-    for(const entry of this.dormant.values())for(const p of entry.labelPorts.values())this._styleLabel(p);
-    this.labelsDirty=true;this.labelSizesDirty=true;this._requestRender();
-    try{localStorage.setItem('virtual-rf-lab.labels.v1','[]');}catch{}
+  toggleAllLabels() {
+    this._setLabels(this.ports.values(),!this._allLabelsVisible());
   }
   toggleNodeLabels(id) {
     const ports=[...(this.nodes.get(id)?.labelPorts.values()??[])];
-    const show=ports.some(p=>this.hiddenLabels.has(p.endpoint));
-    for(const p of ports)this.setLabelVisible(p.endpoint,show);
+    this._setLabels(ports,ports.some(p=>this.hiddenLabels.has(p.endpoint)));
   }
   setConnectionCandidates(source,targets=new Set()) {
     this.connectionSource=source;this.connectionTargets=new Set(targets);this.previewConnection(null);

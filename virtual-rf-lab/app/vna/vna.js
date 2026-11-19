@@ -22,7 +22,7 @@ function setInputSource(source){
 function setBenchInput(input){benchInput=input;if(inputSource==="bench"){bindInput();render();}}
 function singleFromBench(){setInputSource("bench");if(connection!=="dut")throw Error("請先接回 DUT。");controller.single();return controller.pending;}
 function instrumentSnapshot(){return {protection:controller.protection,source:inputSource,state:controller.state,outputEnabled:controller.outputEnabled,record:controller.record,stale:dirty,settings:{...controller.settings},message:benchInput.message};}
-function newInstrument(){const protection=controller?.protection??null;controller?.hold();const next=new VnaControl.Controller(dataset,{onChange:drawLater});next.protection=protection;return next;}
+function newInstrument(){const protection=controller?.protection??null;controller?.hold();const next=new VnaControl.Controller(dataset,{onChange:drawLater,sweepSeed:Math.floor(Math.random()*0xffffffff)+1});next.protection=protection;return next;}
 function resetProtection(){controller.resetProtection();$("error").hidden=true;render();}
 function setPower(value){controller.setSettings({powerDbm:Number(value)});dirty=true;syncInputs();render();}
 function drawLater(){if(!renderFrame)renderFrame=requestAnimationFrame(()=>{renderFrame=0;render();});}
@@ -52,7 +52,7 @@ function drawRect(svg,trace,index){
  for(const[d,held]of[[controller.held,true],[data,false]]){if(!d)continue;let curve="",previous=null;for(const i of indices(d.frequencies.length)){const v=val(d.s[trace.parameter][i],trace.format);if(v===null){previous=null;continue;}const move=previous===null||(trace.format==="PHAS"&&Math.abs(v-previous)>180);curve+=(move?"M":"L")+x(d.frequencies[i]).toFixed(3)+","+y(v).toFixed(3)+" ";previous=v;}add(layer,"path",{d:curve,class:"trace"+(held?" held":""),stroke:colors[trace.parameter]});}
  if(data&&controller.markerEnabled){const i=controller.markerIndex(),px=x(data.frequencies[i]),v=val(data.s[trace.parameter][i],trace.format);add(layer,"line",{x1:px,y1:T,x2:px,y2:B,class:"cursor-line"});if(v!==null)add(layer,"circle",{cx:px,cy:y(v),r:4,class:"marker-dot",stroke:colors[trace.parameter]});add(svg,"text",{x:Math.max(L,Math.min(px+6,R-20)),y:13,class:"marker-text"},"M1");}
 }
-function formatReadout(c,trace){if(trace.format==="SMIT"){const z=core.reflection(c);return fmt(z.r)+(z.x<0?" − j":" + j")+fmt(Math.abs(z.x))+" Ω";}return fmt(val(c,trace.format),trace.format==="MLIN"?4:2)+(trace.format==="PHAS"?"°":trace.format==="MLOG"?" dB":"");}
+function formatReadout(c,trace){if(trace.format==="SMIT"){const z=core.reflection(c);return fmt(z.r)+(z.x<0?" − j":" + j")+fmt(Math.abs(z.x))+" Ω";}return fmt(val(c,trace.format),trace.format==="MLIN"?4:3)+(trace.format==="PHAS"?"°":trace.format==="MLOG"?" dB":"");}
 function makePlots(){
  for(let index=0;index<4;index++){const section=document.createElement("section");section.className="plot";section.id="trace-"+index;const head=document.createElement("div");head.className="plot-heading";const button=document.createElement("button");button.type="button";button.className="trace-select";button.id="trace-title-"+index;button.onclick=()=>{controller.activeTrace=index;syncTraceInputs();render();};const readout=document.createElement("output");readout.id="trace-readout-"+index;readout.className="trace-readout";head.append(button,readout);const label=document.createElement("span");label.id="trace-format-"+index;label.className="format-label";section.append(head,label);const svg=add(section,"svg",{id:"trace-svg-"+index,viewBox:"0 0 500 305",role:"img","aria-label":"Trace "+(index+1)+" 量測曲線"});svg.addEventListener("click",e=>plotClick(index,e));svg.addEventListener("dblclick",()=>{controller.activeTrace=index;traceMax=!traceMax;syncTraceInputs();render();});$("trace-grid").append(section);}
 }
@@ -84,7 +84,7 @@ function render(){
  for(const id of["marker","marker-knob"]){$(id).disabled=!r||!c.markerEnabled;$(id).max=r?r.frequencies.length-1:200;$(id).value=Math.max(0,mi);}
  $("marker-frequency").textContent=r?fmt(r.frequencies[mi]/1e9,6)+" GHz":"—";$("sample-index").textContent=r?(mi+1)+" / "+r.frequencies.length:"—";
  if(r){for(const[prefix,name]of[["input","s11"],["output","s22"]]){const m=core.reflection(r.s[name][mi]);$(prefix+"-z").textContent=fmt(m.r)+(m.x<0?" − j":" + j")+fmt(Math.abs(m.x))+" Ω";$(prefix+"-rl").textContent="RL "+fmt(m.rl)+" dB";$(prefix+"-vswr").textContent="VSWR "+fmt(m.vswr);}
- $("gain-value").textContent=fmt(core.db(r.s.s21[mi]))+" dB";$("isolation").textContent="Reverse isolation "+fmt(-core.db(r.s.s12[mi]))+" dB";
+ $("gain-value").textContent=fmt(core.db(r.s.s21[mi]),3)+" dB";$("isolation").textContent="Reverse isolation "+fmt(-core.db(r.s.s12[mi]),3)+" dB";
  const input=r.metadata?.predictedForwardInputDbm,warning=[];
  if(r.metadata?.nonlinear)warning.push("DUT 使用教學增益壓縮模型：曲線為此激勵功率的基頻等效響應，並非完整非線性 S 參數；未模擬諧波或 AM–PM。");
  if(input>=5.99)warning.push("預估 Port 2 輸入 "+fmt(input)+" dBm；"+(input>6?"已超出":"已達")+" E5063A +6 dBm 量測輸入範圍。此線性模型未模擬接收器壓縮，讀數不能視為可靠實機結果。");

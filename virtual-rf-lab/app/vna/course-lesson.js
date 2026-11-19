@@ -202,6 +202,9 @@ export function mountLesson(host, options) {
         }
       },true);
       controls.append(button('single','Single',options.single));
+      if(snapshot.settings.receiverMode==='ideal'){
+        controls.append(button('enable-noise',tr('启用接收器噪声','Enable receiver noise'),options.measureWithNoise));
+      }
     }
     const status=node('p','cl-prompt',issue||prompt);status.setAttribute('role','status');
     copy.append(status);
@@ -214,7 +217,7 @@ export function mountLesson(host, options) {
       if(trace){
         const {hz,gain,impedance}=trace;
         const value=smith?(Number.isFinite(impedance.r)&&Number.isFinite(impedance.x)?impedance.r.toFixed(1)+(impedance.x<0?' − j':' + j')+Math.abs(impedance.x).toFixed(1)+' Ω':'∞ Ω')
-          :Number.isFinite(gain)?gain.toFixed(2)+' dB':'−∞ dB';
+          :Number.isFinite(gain)?gain.toFixed(3)+' dB':'−∞ dB';
         const reading=button('reading',value,()=>{explanation=!explanation;});
         reading.className='cl-reading';reading.setAttribute('aria-expanded',explanation);
         result.append(node('span','cl-marker-label',(restored?tr('已存扫描 · ','Saved sweep · '):'')+
@@ -222,12 +225,15 @@ export function mountLesson(host, options) {
           (memory?tr(' · 输入线 ',' · input ')+wiring.input.lengthM+' m':'')),reading);
         if(explanation)result.append(node('p','cl-explain',smith?
           tr('阻抗换算使用 50 Ω 参考阻抗。轨迹越靠近圆心，输入匹配越好。','Impedance uses a 50 Ω reference. A point closer to the center indicates a closer input match.'):
-          tr('S21 是从 Port 1 到 Port 2 的传输增益。读数包含放大器和两根线材。','S21 is the transmission gain from Port 1 to Port 2, including the amplifier and both cables.')));
+          tr('S21 是从 Port 1 到 Port 2 的传输增益。读数包含放大器和两根线材。','S21 is the transmission gain from Port 1 to Port 2, including the amplifier and both cables.')+' '+
+          (snapshot.settings.receiverMode==='ideal'?
+            tr('理想模式下，相同设置会得到相同读数。','In ideal mode, identical settings give identical readings.'):
+            tr('保持接线不变，再按 Single，观察接收器噪声引起的末位波动。','Keep the wiring fixed and press Single again to see receiver noise in the last digits.'))));
       }
       if(memory){
         const delta=trace?.hz===memory.trace.hz && Number.isFinite(trace?.gain) && Number.isFinite(memory.trace.gain)?trace.gain-memory.trace.gain:null;
         const previous=tr('虚线 · 原输入线 ','Dashed · previous cable ')+memory.length+' m';
-        result.append(node('small','cl-legend',previous+(delta!==null?' · Δ '+(delta>0?'+':'')+delta.toFixed(2)+' dB':'')));
+        result.append(node('small','cl-legend',previous+(delta!==null?' · Δ '+(delta>0?'+':'')+delta.toFixed(3)+' dB':'')));
       }
       wrap.append(result,visual);
     }
