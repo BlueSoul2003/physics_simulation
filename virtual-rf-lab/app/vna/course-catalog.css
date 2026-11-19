@@ -1,0 +1,16 @@
+.rf-course-catalog { display:flex; flex-direction:column; height:100%; max-height:100dvh; min-height:0; background:#fff9f1; color:#36243c; text-align:start; }
+.rf-course-heading { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid #d9ccd1; }
+.rf-course-heading h2 { margin:0; font-size:1.25rem; letter-spacing:-.025em; color:inherit; }
+.rf-course-heading h2 { margin-inline-end:auto; }
+.rf-course-heading .rf-course-language { font-size:.92rem; }
+.rf-course-heading button { color:inherit; background:transparent; border:0; font-size:1.5rem; min-width:44px; min-height:44px; }
+.rf-course-list { flex:1; overflow:auto; overscroll-behavior:contain; scrollbar-color:#aa919f transparent; padding:0 20px max(26px,env(safe-area-inset-bottom)); }
+.rf-course-list details { border:0; border-bottom:1px solid #d9ccd1; padding:0 0 6px; background:transparent; }
+.rf-course-list summary { cursor:pointer; padding:17px 0; font-weight:650; line-height:1.5; color:inherit; }
+.rf-course-list h3 { margin:16px 0 3px; color:#765e70; font-size:.8rem; font-weight:600; }
+.rf-course-list p { color:#584656; line-height:1.55; font-size:.9rem; }
+.rf-course-list .rf-course-item { display:block; width:100%; min-height:44px; box-sizing:border-box; border:0; border-radius:5px; background:transparent; text-align:start; color:#38213b; font:inherit; text-decoration:none; padding:11px 10px; white-space:normal; overflow-wrap:anywhere; cursor:pointer; }
+.rf-course-list .rf-course-item:hover { background:#f5e6dc; color:#8b361c; }
+.rf-course-catalog :focus-visible { outline:2px solid #9c401b; outline-offset:-2px; }
+
+.rf-feedback{padding:16px 0 0}.rf-feedback small{display:block;color:#645161;padding:0 10px;line-height:1.5}

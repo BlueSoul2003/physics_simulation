@@ -1,0 +1,43 @@
+#course-lesson { color: #332039; background: #fff9f0; }
+#course-lesson:empty, #course-lesson[hidden] { display: none; }
+.cl-strip {
+  display: flex; align-items: center; flex-wrap: wrap;
+  gap: .7rem clamp(1rem,3vw,3rem); padding: .85rem clamp(1rem,3vw,3rem);
+  border-top: 1px solid #d9cbd0; box-sizing: border-box;
+}
+.cl-copy { flex: 1 1 14rem; min-width: 0; }
+.cl-heading { color: #402440; margin: 0 0 .25rem; font: 650 clamp(1rem,2vw,1.3rem)/1.2 system-ui,sans-serif; }
+.cl-prompt, .cl-explain, .cl-legend { font: .85rem/1.4 system-ui,sans-serif; color: #584656; margin: 0; }
+.cl-controls { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .45rem; }
+#course-lesson button { cursor: pointer; touch-action: manipulation; font: 600 .83rem/1.2 system-ui,sans-serif; }
+#course-lesson button:focus-visible { outline: 3px solid #70419e; outline-offset: 3px; }
+#course-lesson .cl-primary, #course-lesson .cl-secondary {
+  min-height: 38px; padding: .5rem .85rem; border: 1px solid transparent; border-radius: .45rem;
+}
+#course-lesson .cl-primary { color: white; background: #ab3821; }
+#course-lesson .cl-primary:hover { background: #902a19; }
+#course-lesson .cl-secondary { color: #46263f; border-color: #cfbdc7; background: transparent; }
+#course-lesson button:disabled { cursor: default; opacity: .55; }
+.cl-result { display: grid; align-content: center; justify-items: start; flex: 0 1 auto; max-width: 19rem; }
+.cl-marker-label, .cl-legend { font-size: .75rem; color: #594459; }
+#course-lesson .cl-reading {
+  padding: .16rem 0; background: transparent; color: #402440; border: none;
+  font: 650 clamp(1.05rem,2.2vw,1.65rem)/1.2 ui-monospace,monospace; text-decoration: underline dotted #c7adbd;
+  text-underline-offset: .2em;
+}
+.cl-explain { margin-top: .35rem; max-width: 34ch; }
+.cl-chart { flex: 1 1 12rem; max-width: 21rem; min-width: 0; }
+.cl-chart svg { display: block; width: 100%; max-height: 112px; }
+.cl-chart text { font: 10px system-ui,sans-serif; fill: #665462; }
+.cl-grid, .cl-chart .cl-line.cl-grid { fill: none; stroke: #c7b7c0; stroke-width: 1; }
+.cl-line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.cl-live { stroke: #a83721; stroke-width: 2.2; }
+.cl-history { stroke: #694e75; stroke-width: 1.7; stroke-dasharray: 4 4; }
+.cl-marker { fill: #a83721; stroke: #fff9f0; stroke-width: 1; }
+@media (max-width: 660px) {
+  .cl-strip { display: grid; grid-template-columns: 1fr 1fr; gap: .45rem .75rem; padding: .75rem 1rem; }
+  .cl-copy { grid-column: 1/-1; }
+  .cl-chart { width: 100%; }
+  .cl-prompt { font-size: .8rem; }
+  #course-lesson .cl-primary, #course-lesson .cl-secondary { min-height: 44px; }
+}

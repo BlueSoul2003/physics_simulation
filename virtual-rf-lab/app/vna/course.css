@@ -1,0 +1,51 @@
+#view-bench {
+  --paper:#fff9f0; --ink:#382739; --rule:#d5c5be; --accent:#a53d24;
+  color:var(--ink); background:#f3eadf;
+}
+#view-bench.course-active .bench-workspace {
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;
+}
+#view-bench.course-active .bench-stage-wrap {position:relative;grid-column:1;grid-row:1;min-height:0}
+#course-lesson {
+  grid-column:1;grid-row:2;min-width:0;max-height:42dvh;overflow:auto;overscroll-behavior:contain;
+}
+#view-bench .bench-shell-heading h1 {color:var(--ink);font-weight:700;letter-spacing:-.045em;font-size:clamp(16px,2vw,25px)}
+.bench-shell-heading h1::before {content:"";display:inline-block;width:.45em;height:.8em;margin-right:.4em;background:#bd492a;transform:skewX(-14deg)}
+#view-bench .bench-shell-nav button,#view-bench .bench-view-tools button,
+#view-bench .bench-help>summary,#view-bench .bench-edge span {
+  background:var(--paper);border:1px solid var(--rule);color:var(--ink);box-shadow:0 2px 5px #51354312;
+}
+#view-bench .bench-shell-nav button {min-height:40px;padding:0 15px;font-weight:600;}
+#view-bench .bench-shell-nav #course-browse {background:#452b44;border-color:#452b44;color:#fff7ee}
+#view-bench.course-active .bench-shell-nav [data-workspace] {display:none}
+#view-bench .bench-shell-nav button:hover,#view-bench .bench-view-tools button:hover {border-color:var(--accent)}
+#view-bench .bench-edge span {font-weight:600;letter-spacing:.02em;}
+:lang(en) .bench-edge span {writing-mode:vertical-rl}
+#view-bench .bench-stage-wrap {background:#f3eadf}
+#view-bench :is(.bench-drawer,.bench-quick-actions,.bench-help>div) {color:#f9eff5;background:#332733;border-color:#665467}
+#view-bench .bench-drawer-heading {border-color:#685468}
+#view-bench .bench-drawer-heading h2,#view-bench .bench-help p {color:#fff6ef}
+#view-bench .bench-port-marker[data-connection-state=source]{outline:3px solid #9d351f}
+#view-bench .bench-port-marker[data-connection-state=valid]{outline:2px dashed #844b90}
+#view-bench .bench-port-marker[data-connection-state=invalid]{opacity:.6}
+#view-bench .bench-help {color:#fff6ef}
+#course-dialog {--paper:#fff9f0;--ink:#382739;--rule:#d5c5be;width:min(810px,calc(100vw - 32px));max-height:88dvh;overflow:auto;padding:0;background:var(--paper);color:var(--ink);border:1px solid var(--rule);border-radius:14px;box-shadow:0 24px 100px #39283e45}
+#course-dialog::backdrop {background:#32213769}
+#view-bench .bench-quick-actions {bottom:clamp(72px,20%,160px)}
+#view-bench.course-active .bench-quick-actions {top:80px;bottom:auto}
+#view-bench .bench-shell-nav {align-items:center}
+#view-bench .bench-shell-heading {top:26px}
+@media (max-width:660px) {
+  #view-bench .bench-shell-heading{left:14px;top:24px}
+  #view-bench .bench-shell-nav {right:12px;top:13px}
+  #view-bench .bench-shell-nav button{font-size:12px;min-height:42px;padding:0 10px}
+  #view-bench .bench-shell-nav [data-workspace]{display:none}
+  #view-bench .bench-edge{top:75px;bottom:48%}
+  #view-bench .bench-edge span{padding:10px 6px}
+  #course-dialog {max-height:92dvh;width:calc(100vw - 16px)}
+}
+@media (max-height:460px) and (orientation:landscape) {
+  #course-lesson{max-height:34dvh}
+}
+
+#view-bench .bench-port-marker.course-target {outline:3px solid #a33e25;outline-offset:3px}
