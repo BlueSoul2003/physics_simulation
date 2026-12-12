@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1119">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Virtual RF Lab · Interactive workbench</title>
+<link rel="icon" href="mark.svg">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#tune">Skip to instrument controls</a>
+<header><div class="bound">
+<a class="brand" href="./"><img alt="" src="mark.svg">Virtual RF Lab</a>
+<nav id="nav"></nav><div class="utilities" id="utility"></div>
+</div></header>
+<main class="bound">
+<section class="titleRow" id="titleRow"></section>
+<div class="workspace">
+<section class="stage panel" id="stage">
+  <div id="host"></div>
+  <div class="stage-top"><div id="mode" class="switch"></div><div id="camera"></div></div>
+  <div id="stage-bottom"></div>
+</section>
+<div class="sidebar"><section id="lesson" class="panel"></section>
+<section id="tune" class="panel"></section></div>
+<section class="panel scope" id="scope">
+  <div class="scopeTop" id="scopeTop"></div>
+  <div class="plot"><canvas id="plot" tabindex="0" role="slider" aria-label="Frequency marker" aria-valuemin="10" aria-valuemax="1800" aria-valuenow="400"></canvas></div>
+  <div id="summary"></div>
+</section>
+</div>
+<footer id="foot"></footer>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle"><div class="modalbar"><h2 id="modalTitle"></h2><button id="closeModal" class="icon" aria-label="Close"></button></div><div id="content"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>Enable JavaScript to use the interactive instruments.</noscript>
+<script type="module" src="app.js"></script>
+</body></html>

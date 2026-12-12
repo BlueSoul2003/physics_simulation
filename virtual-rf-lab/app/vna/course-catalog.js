@@ -81,6 +81,7 @@ export function mountCatalog({host, lang, onLesson, onPreset, onGuide, onFree, o
   function presets(parent, key) {
     for (const [id,zh,en] of benchTopics[key]) action(parent,t(zh,en),id==='amplifier'?onLesson:onPreset,id);
   }
+  anchor(list, t('RF Studio · 10 个互动实验与校正练习','RF Studio · 10 interactive labs and calibration'), './studio/');
   const models = window.LabLearningCatalog.models;
   for (const model of models) {
     const kind = model.id === 'e5063a-265' ? 'vna' : 'sa';
