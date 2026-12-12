@@ -23,6 +23,7 @@ const ports=k=>k==='spectrum'?[false,true]:singles.includes(k)?[true,false]:[tru
 const live=()=>ports(s.device).every((v,i)=>!v||s.connected[i])
 const readout=()=>s.metric==='smith'?'s11':s.metric
 const metrics=k=>spectral.includes(k)?['level']:[...(singles.includes(k)?[]:['s21']),'s11',...(microwave[k]?['smith','phase']:[])]
+let sandbox=null,openId=0
 let m,s,r,lesson,trace=[],pin=null,stage,stageMode='3d',seq=0,stageData,quizStep=0,verified=false,timer,feedback='',quizFail=-1
 const redraw=graph($('plot'),f=>adjust('freq',f))
 function notify(str){
@@ -50,6 +51,7 @@ function normalize(key,value){
 function val(k){return k==='freq'||k==='power'?s[k]:s.params[k]}
 function change(k,value){if(k==='freq'||k==='power')s[k]=value;else s.params[k]=value}
 function start(k,data={},restore=false){
+ leaveFree()
  if(!order.includes(k))k='filter'
  close();m=all[k];lesson=course(t)[k]
  const options=metrics(k)
@@ -60,31 +62,66 @@ function start(k,data={},restore=false){
    if(data[key]!==undefined&&Number.isFinite(+data[key]))change(key,normalize(key,+data[key]))
  }
  pin=null;verified=false;quizStep=restore?Math.min(3,done[k]||0):0;feedback='';quizFail=-1
- if(!restore)history.replaceState(null,'','#'+k)
+ history.replaceState(null,'','#'+k)
  render()
  stage?.reset?.()
  if(!stage)selectStage(stageMode)
 }
+function leaveFree(){
+ ++openId
+ if(!sandbox)return
+ sandbox.dispose();sandbox=null
+ document.body.classList.remove('free-open')
+ $('freeRoot').replaceChildren();$('freeRoot').hidden=true
+}
+function resumeGuided(){
+ leaveFree()
+ if(!s)return start('filter',{},true)
+ history.replaceState(null,'','#'+s.device);render();selectStage(stageMode)
+}
+async function openFree(payload='',fromGuided=false){
+ close();exitBig()
+ const token=++openId
+ try{
+   const {mountFree}=await import('./free.js')
+   if(token!==openId)return
+   ++seq;stage?.dispose();stage=null
+   sandbox?.dispose();sandbox=null
+   document.body.classList.add('free-open');$('freeRoot').hidden=false
+   renderNav(true)
+   sandbox=mountFree($('freeRoot'),{storage,modal,close,notify,download,zh,t,esc,btn,payload,lesson:fromGuided&&s?{s,m}:null,base:location.href.split('#')[0]})
+   if(!payload)history.replaceState(null,'','#free')
+   window.scrollTo(0,0)
+ }catch(e){
+   console.error(e);document.body.classList.remove('free-open');$('freeRoot').hidden=true
+   resumeGuided();notify(t('Free Bench could not load. Reload to retry.','無法載入自由實驗桌，請重新整理。'))
+ }
+}
 function fromUrl(){
  const [k,q]=location.hash.slice(1).split('?')
+ if(k==='free')return openFree(q||'')
  const props=Object.fromEntries(new URLSearchParams(q||''))
  start(k||'filter',props,!q)
 }
 window.addEventListener('hashchange',fromUrl)
+function renderNav(free){
+ document.documentElement.lang=zh?'zh-Hant':'en'
+ $('nav').innerHTML=btn('home','cube',t('Guided','引導實驗'),free?'':'active',true)+btn('free','layers',t('Free Bench','自由實驗桌'),free?'active':'navFree',true)+btn('library','grid',t('Experiments','實驗課程'),'',true)+btn('chain','chain',t('Signal chain','訊號鏈'),'',true)+btn('guide','book',t('Field guide','學習指南'),'',true)
+ $('utility').innerHTML=btn('notebook','note',free?t('My benches','我的實驗桌'):t('Notebook','筆記本'),'outline',true)+`<button id="lang" data-do="lang">${t('繁中','EN')}</button>`
+}
 function render(){
  document.documentElement.lang=zh?'zh-Hant':'en'
  lesson=course(t)[s.device]
  const k=s.device,n=order.indexOf(k)
  document.title=labName(k)+' · Virtual RF Lab'
- $('nav').innerHTML=btn('home','cube',t('Workbench','實驗桌'),'active',true)+btn('library','grid',t('Experiments','實驗課程'),'',true)+btn('chain','chain',t('Signal chain','訊號鏈'),'',true)+btn('guide','book',t('Field guide','學習指南'),'',true)
- $('utility').innerHTML=btn('notebook','note',t('Notebook','筆記本'),'outline',true)+`<button id="lang" data-do="lang">${t('繁中','EN')}</button>`
+ renderNav(false)
  $('titleRow').innerHTML=`<div class="titleHead"><button data-do="library" class="index" aria-label="${t('All experiments','所有實驗')}"><small>LAB</small>${pad(n+1)}</button>
  <div><h1><button data-do="library" class="pickTitle">${labName(k)} ${icon('down',19)}</button></h1>
  <div class="subhead"><span class="model">${labels[k][2]}</span><i class="sep"></i><span class="band">${m.min} – ${m.max} MHz</span><i class="sep"></i>
  <button data-do="info">${icon('info',13)} ${t('Model details','模型說明')}</button></div></div></div>
  <div class="titleActions">${btn('prev','left',t('Previous experiment','上一個實驗'),'icon outline')}${btn('next','right',t('Next experiment','下一個實驗'),'icon outline')}
  ${btn('share','share',t('Share setup','分享設定'),'outline',true)}${btn('save','save',t('Save reading','儲存讀值'),'outline',true)}</div>`
- $('foot').innerHTML=`<span>${t('Educational simulation · No hardware required','教學模擬 · 無需實體儀器')}</span><div class="flex"><button class="link" data-do="refs">${t('Sources & limits','參考資料與限制')}</button> <i class="sep"></i><a href="../">${t('Classic lab','原版實驗室')} ${icon('external',13)}</a></div>`
+ $('foot').innerHTML=`<div class="flex wrap">${btn('fork','layers',t('Edit this setup in Free Bench','在自由實驗桌編輯此設定'),'outline',true)}<span>${t('Educational simulation · No hardware required','教學模擬 · 無需實體儀器')}</span></div><div class="flex"><button class="link" data-do="refs">${t('Sources & limits','參考資料與限制')}</button> <i class="sep"></i><a href="../">${t('Classic lab','原版實驗室')} ${icon('external',13)}</a></div>`
  renderControls();renderLesson();renderGraphHead();renderOverlay();measure(true)
 }
 function renderOverlay(){
@@ -102,7 +139,7 @@ async function selectStage(mode){
  $('host').replaceChildren()
  try{
    if(mode==='3d'){
-     const {createBench}=await import('./bench3d.js')
+     const {createBench}=await import('./bench3d.js?v=free1')
      if(id!==seq)return
      stage=createBench($('host'),pick,f=>adjust('freq',f))
    }else stage=createSchematic($('host'),pick)
@@ -247,7 +284,7 @@ function library(){
  const n=order.filter(k=>done[k]===3).length
  const c=course(t)
  modal(t('Experiments','實驗課程'),`<div class="spread wrap"><p class="reading">${t('Choose any bench, or follow the sequence from the first filter to frequency conversion.','自由選擇實驗，或從第一個濾波器依序學到混頻。')}</p><b class="mint mono">${n} / 10</b></div>
- <div class="cards">${order.map((k,i)=>`<button class="card ${k===s.device?'here':''}" data-do="go" data-k="${k}">
+ <div class="cards">${order.map((k,i)=>`<button class="card ${k===s?.device&&!sandbox?'here':''}" data-do="go" data-k="${k}">
  <span class="glyph"><svg viewBox="0 0 40 40" width="34" height="34" stroke="currentColor" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${art[k]}"/></svg></span>
  <span class="grow"><small class="mono">${pad(i+1)} · ${labels[k][2]}</small><b>${labName(k)}</b><small>${c[k].steps[0][0]}</small></span>
  ${done[k]===3?'<span class="mint">'+icon('check')+'</span>':icon('right',15)}</button>`).join('')}</div>
@@ -352,19 +389,21 @@ function csv(){
 }
 function exitBig(){document.querySelectorAll('.enlarged').forEach(e=>e.classList.remove('enlarged'))}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modal').open)exitBig()})
-document.querySelector('.skip').onclick=e=>{e.preventDefault();$('n-freq').focus()}
+document.querySelector('.skip').onclick=e=>{e.preventDefault();if(sandbox)$('freeRoot').querySelector('button')?.focus();else $('n-freq').focus()}
 document.addEventListener('click',async e=>{
  const b=e.target.closest('[data-do]')
  if(!b)return
  const action=b.dataset.do,ix=+b.dataset.n,k=b.dataset.k
  switch(action){
- case 'home':exitBig();window.scrollTo(0,0);break
+ case 'home':exitBig();if(sandbox)resumeGuided();window.scrollTo(0,0);break
+ case 'free':if(!sandbox)openFree();else window.scrollTo(0,0);break
+ case 'fork':openFree('',true);break
  case 'library':library();break
  case 'cal':modal(t('One-port calibration','單埠校正'));mountCalibration($('content'),zh);break
  case 'chain':modal(t('Signal chain','訊號鏈'));mountChain($('content'),zh);break
  case 'go':go(k);break
  case 'next':case 'prev':go(order[(order.indexOf(s.device)+(action==='next'?1:-1)+order.length)%order.length]);break
- case 'lang':zh=!zh;storage.set('zh',zh);feedback='';render();break
+ case 'lang':zh=!zh;storage.set('zh',zh);feedback='';if(sandbox){renderNav(true);sandbox.language(zh)}else render();break
  case 'set':close();adjust('freq',+b.dataset.f);break
  case 'metric':s.metric=k;renderGraphHead();measure();break
  case 'pin':if(!live())return wiring();pin=pin?null:trace;renderGraphHead();measure();notify(pin?t('Reference pinned. Change a control to compare.','已固定參考曲線。調整控制項進行比較。'):t('Reference removed','已移除參考曲線'));break
@@ -393,9 +432,9 @@ document.addEventListener('click',async e=>{
  case 'csv':csv();break
  case 'share':share();break
  case 'copy':try{await navigator.clipboard.writeText($('setupUrl').value);b.textContent=t('Copied','已複製')}catch{$('setupUrl').select();b.textContent=t('Select & copy','請手動複製')}break
- case 'save':save();break
+ case 'save':if(sandbox){close();sandbox.save()}else save();break
  case 'record':records.unshift({...current(),memo:$('memo').value});close();notify(storage.set('records',records)?t('Reading saved to Notebook','已加入筆記本'):t('Storage unavailable. Export notes before leaving.','無法儲存，請在離開前匯出筆記。'));break
- case 'notebook':notebook();break
+ case 'notebook':if(sandbox)sandbox.projects();else notebook();break
  case 'load':{const rec=records[ix];start(rec.device,rec.settings);break}
  case 'remove':b.textContent=t('Delete?','確認刪除？');b.className='outline';b.dataset.do='confirmRemove';break
  case 'confirmRemove':records.splice(ix,1);storage.set('records',records);notebook();break

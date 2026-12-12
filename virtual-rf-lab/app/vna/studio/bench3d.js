@@ -1076,3 +1076,9 @@ export function createBench(host,onPick=()=>{},onTune=null) {
   resize()
   return {update,reset,zoom,dispose,resize}
 }
+
+// Free Bench shares these original meshes and finishes with the guided lab.
+export const benchParts = {
+  V, clamp, group, put, paint, text, label, box, cyl, ring, path, batch, disposeGroup, softboxes,
+  materials, screw, ridges, socket, buildInstrument, drawScreen, buildDevice, field, stand, cableJacket
+}
